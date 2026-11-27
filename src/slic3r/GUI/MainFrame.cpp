@@ -2,6 +2,7 @@
 #include <limits>
 
 #include <wx/panel.h>
+#include <wx/choicdlg.h>
 #include <wx/notebook.h>
 #include <wx/listbook.h>
 #include <wx/simplebook.h>
@@ -2768,6 +2769,40 @@ static void add_common_view_menu_items(wxMenu* view_menu, MainFrame* mainFrame, 
 
 void MainFrame::calculate_mvs_safe_speeds()
 {
+    struct SpeedLimit {
+        const char* speed_key;
+        const char* line_width_key;
+        wxString label;
+        bool match_internal_bridge = false;
+    };
+
+    const std::vector<SpeedLimit> speed_limits = {
+        { "outer_wall_speed",            "outer_wall_line_width", _L("Outer wall") },
+        { "inner_wall_speed",            "inner_wall_line_width", _L("Inner wall") },
+        { "sparse_infill_speed",         "sparse_infill_line_width", _L("Sparse infill") },
+        { "internal_solid_infill_speed", "internal_solid_infill_line_width", _L("Internal solid infill + internal bridge"), true },
+        { "top_surface_speed",           "top_surface_line_width", _L("Top surface") },
+        { "support_speed",               "support_line_width", _L("Support") },
+        { "support_interface_speed",     "support_line_width", _L("Support interface") },
+    };
+
+    wxArrayString choices;
+    wxArrayInt defaults;
+    for (size_t i = 0; i < speed_limits.size(); ++i) {
+        choices.Add(speed_limits[i].label);
+        defaults.Add(static_cast<int>(i));
+    }
+    wxMultiChoiceDialog dialog(this,
+        _L("Choose the speeds to update from MVS. Internal solid infill and internal bridge are updated together."),
+        _L("MVS Speed Limit"), choices);
+    dialog.SetSelections(defaults);
+    wxGetApp().UpdateDlgDarkUI(&dialog);
+    if (dialog.ShowModal() != wxID_OK)
+        return;
+    const wxArrayInt selected = dialog.GetSelections();
+    if (selected.IsEmpty())
+        return;
+
     PresetBundle* preset_bundle = wxGetApp().preset_bundle;
     if (preset_bundle == nullptr) {
         MessageDialog msg(this, _L("Unable to calculate safe speeds. No preset bundle is loaded."),
@@ -2794,50 +2829,62 @@ void MainFrame::calculate_mvs_safe_speeds()
         return;
     }
 
-    struct SpeedLimit {
-        const char* speed_key;
-        const char* line_width_key;
-        const char* label;
-    };
-
-    const std::vector<SpeedLimit> speed_limits = {
-        { "outer_wall_speed",            "outer_wall_line_width",            "Outer wall" },
-        { "inner_wall_speed",            "inner_wall_line_width",            "Inner wall" },
-        { "sparse_infill_speed",         "sparse_infill_line_width",         "Sparse infill" },
-        { "internal_solid_infill_speed", "internal_solid_infill_line_width", "Internal solid infill" },
-        { "top_surface_speed",           "top_surface_line_width",           "Top surface" },
-        { "support_speed",               "support_line_width",               "Support" },
-        { "support_interface_speed",     "support_line_width",               "Support interface" },
-    };
-
+    DynamicPrintConfig updated_config = print_config;
     int changed = 0;
+    bool update_internal_bridge = false;
     wxString changes;
-    for (const SpeedLimit& limit : speed_limits) {
-        const double line_width = print_config.get_abs_value(limit.line_width_key, nozzle_diameter);
+    for (size_t i = 0; i < speed_limits.size(); ++i) {
+        if (selected.Index(static_cast<int>(i)) == wxNOT_FOUND)
+            continue;
+        const SpeedLimit& limit = speed_limits[i];
+        const double line_width = updated_config.get_abs_value(limit.line_width_key, nozzle_diameter);
         if (line_width <= 0.0)
             continue;
+        update_internal_bridge |= limit.match_internal_bridge;
 
-        const auto* speed_opt = print_config.option<ConfigOptionFloatsNullable>(limit.speed_key);
+        const auto* speed_opt = updated_config.option<ConfigOptionFloatsNullable>(limit.speed_key);
         const double current_speed = speed_opt != nullptr && !speed_opt->values.empty() ? speed_opt->get_at(0) : 0.0;
         const double mvs_speed = max_volumetric_speed / (line_width * layer_height);
         // Avoid flooring an exact integer one lower due to floating-point arithmetic.
         const double calculated_speed = std::floor(mvs_speed + 4.0 * std::numeric_limits<double>::epsilon() * mvs_speed);
         if (current_speed != calculated_speed) {
-            change_opt_value(print_config, limit.speed_key, calculated_speed);
+            change_opt_value(updated_config, limit.speed_key, calculated_speed);
             changes += wxString::Format("%s: %.15g -> %.15g mm/s\n",
-                from_u8(limit.label), current_speed, calculated_speed);
+                limit.match_internal_bridge ? _L("Internal solid infill") : limit.label, current_speed, calculated_speed);
+            ++changed;
+        }
+    }
+
+    if (update_internal_bridge) {
+        const auto* solid_opt = updated_config.option<ConfigOptionFloatsNullable>("internal_solid_infill_speed");
+        auto* bridge_opt = updated_config.option<ConfigOptionFloatsOrPercentsNullable>("internal_bridge_speed");
+        const double solid_speed = solid_opt != nullptr && !solid_opt->values.empty() ? solid_opt->get_at(0) : 0.0;
+        if (bridge_opt == nullptr || bridge_opt->values.empty() || !std::isfinite(solid_speed) || solid_speed < 1.0) {
+            MessageDialog msg(this,
+                _L("Unable to match Internal bridge to the calculated Internal solid infill speed. An absolute speed of at least 1 mm/s is required. No settings were changed."),
+                _L("MVS Speed Limit"), wxOK | wxICON_WARNING);
+            msg.ShowModal();
+            return;
+        }
+        const FloatOrPercent current = bridge_opt->get_at(0);
+        if (current.percent || current.value != solid_speed) {
+            const wxString old_value = wxString::Format(current.percent ? "%.15g%%" : "%.15g", current.value);
+            ConfigOptionFloatOrPercent absolute_speed(solid_speed, false);
+            bridge_opt->set_at(&absolute_speed, 0, 0);
+            changes += wxString::Format("%s: %s -> %.15g mm/s\n", _L("Internal bridge"), old_value, solid_speed);
             ++changed;
         }
     }
 
     if (changed == 0) {
         MessageDialog msg(this,
-            _L("No speed changes were needed. All listed speed values already match the calculated MVS speeds."),
+            _L("No speed changes were needed. The selected speed values already match their targets."),
             _L("MVS safe speeds"), wxOK | wxICON_INFORMATION);
         msg.ShowModal();
         return;
     }
 
+    print_config = std::move(updated_config);
     if (Tab* print_tab = wxGetApp().get_tab(Preset::TYPE_PRINT); print_tab != nullptr) {
         print_tab->update_dirty();
         print_tab->reload_config();
