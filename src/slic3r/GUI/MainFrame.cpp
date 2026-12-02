@@ -3709,7 +3709,7 @@ void MainFrame::init_menubar_as_editor()
         }, "", nullptr,
         [this]() { return m_plater && m_plater->is_view3D_shown(); }, this);
 
-    append_menu_item(m_topbar->GetCalibMenu(), wxID_ANY, _L("XY Shrinkage"), _L("Calibrate filament XY shrinkage using Calistar"),
+    append_menu_item(m_topbar->GetCalibMenu(), wxID_ANY, _L("XY Shrinkage / Skew"), _L("Calibrate filament shrinkage and printer XY skew using Calistar"),
         [this](wxCommandEvent&) {
             if (m_calibration) {
                 select_tab(TAB_ID_CALIBRATION);
@@ -3973,7 +3973,7 @@ void MainFrame::init_menubar_as_editor()
         }, "", nullptr,
         [this]() { return m_plater && m_plater->is_view3D_shown(); }, this);
 
-    append_menu_item(calib_menu, wxID_ANY, _L("XY Shrinkage"), _L("Calibrate filament XY shrinkage using Calistar"),
+    append_menu_item(calib_menu, wxID_ANY, _L("XY Shrinkage / Skew"), _L("Calibrate filament shrinkage and printer XY skew using Calistar"),
         [this](wxCommandEvent&) {
             if (m_calibration) {
                 select_tab(TAB_ID_CALIBRATION);

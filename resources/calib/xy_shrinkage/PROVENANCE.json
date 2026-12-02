@@ -5,10 +5,12 @@
   "license": "GPL-3.0",
   "files": {
     "calistar_120x3.stl": "stl/calistar_120x3.stl",
-    "LICENSE": "LICENSE"
+    "LICENSE": "LICENSE",
+    "measurement_guide.png": "worksheet/docs/img/calistar.png"
   },
   "sha256": {
     "calistar_120x3.stl": "b3f402cbcf1a4bb10c372748c4dbb34c561ae90deca4f617f64b822b3328e21c",
-    "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "measurement_guide.png": "341d5819bf940dce161fea1da1b6b3c38c013e52ed96f8922d372c39738c2e0f"
   }
 }

@@ -17,14 +17,14 @@ TEST_CASE("XY shrinkage cancels paired contour offsets and respects the test bas
 {
     // One percent physical contraction plus opposite 0.2 mm surface offsets.
     const std::array<XYShrinkagePair, 3> readings{{{120., 119., 118.6}, {80., 79.4, 79.}, {40., 39.8, 39.4}}};
-    const auto result = calculate_xy_shrinkage(readings, readings, 100., 0.02);
+    const auto result = calculate_xy_shrinkage(readings, readings, 100., 0.02, 0.02);
     CHECK_THAT(result.x_percent, Catch::Matchers::WithinAbs(99., 1e-10));
     CHECK_THAT(result.y_percent, Catch::Matchers::WithinAbs(99., 1e-10));
     CHECK_THAT(result.xy_percent, Catch::Matchers::WithinAbs(99., 1e-10));
 
     // A verification print at the corrected baseline is nominal: do not compound.
     const std::array<XYShrinkagePair, 3> corrected{{{120., 120.2, 119.8}, {80., 80.2, 79.8}, {40., 40.2, 39.8}}};
-    const auto verification = calculate_xy_shrinkage(corrected, corrected, result.xy_percent, 0.02);
+    const auto verification = calculate_xy_shrinkage(corrected, corrected, result.xy_percent, 0.02, 0.02);
     CHECK_THAT(verification.xy_percent, Catch::Matchers::WithinAbs(99., 1e-10));
 }
 
@@ -32,7 +32,7 @@ TEST_CASE("XY shrinkage weights valid paired lengths like the Calistar worksheet
 {
     const std::array<XYShrinkagePair, 3> x{{{120., 118.8, 118.8}, {}, {}}};
     const std::array<XYShrinkagePair, 3> y{{{}, {80., 79.6, 79.6}, {}}};
-    const auto result = calculate_xy_shrinkage(x, y, 99., 0.02);
+    const auto result = calculate_xy_shrinkage(x, y, 99., 0.02, 0.02);
     CHECK_THAT(result.x_percent, Catch::Matchers::WithinAbs(98.01, 1e-10));
     CHECK_THAT(result.y_percent, Catch::Matchers::WithinAbs(98.505, 1e-10));
     CHECK_THAT(result.xy_percent, Catch::Matchers::WithinAbs(98.208, 1e-10));
@@ -43,17 +43,92 @@ TEST_CASE("XY shrinkage rejects missing invalid and out of range measurements", 
 {
     const std::array<XYShrinkagePair, 3> valid{{{120., 120., 120.}, {}, {}}};
     const std::array<XYShrinkagePair, 3> empty{};
-    CHECK_THROWS_AS(calculate_xy_shrinkage(empty, valid, 100., 0.02), std::invalid_argument);
-    CHECK_THROWS_AS(calculate_xy_shrinkage(valid, empty, 100., 0.02), std::invalid_argument);
-    CHECK_THROWS_AS(calculate_xy_shrinkage(valid, valid, 0., 0.02), std::invalid_argument);
-    CHECK_THROWS_AS(calculate_xy_shrinkage(valid, valid, 100., 0.), std::invalid_argument);
+    CHECK_THROWS_AS(calculate_xy_shrinkage(empty, valid, 100., 0.02, 0.02), std::invalid_argument);
+    CHECK_THROWS_AS(calculate_xy_shrinkage(valid, empty, 100., 0.02, 0.02), std::invalid_argument);
+    CHECK_THROWS_AS(calculate_xy_shrinkage(valid, valid, 0., 0.02, 0.02), std::invalid_argument);
+    CHECK_THROWS_AS(calculate_xy_shrinkage(valid, valid, 100., 0., 0.02), std::invalid_argument);
     auto invalid = valid;
     invalid[0].inside = 0.;
-    CHECK_THROWS_AS(calculate_xy_shrinkage(invalid, valid, 100., 0.02), std::invalid_argument);
+    CHECK_THROWS_AS(calculate_xy_shrinkage(invalid, valid, 100., 0.02, 0.02), std::invalid_argument);
     invalid[0].inside = std::numeric_limits<double>::quiet_NaN();
-    CHECK_THROWS_AS(calculate_xy_shrinkage(invalid, valid, 100., 0.02), std::invalid_argument);
+    CHECK_THROWS_AS(calculate_xy_shrinkage(invalid, valid, 100., 0.02, 0.02), std::invalid_argument);
     invalid[0] = {120., 20., 20.};
-    CHECK_THROWS_AS(calculate_xy_shrinkage(invalid, invalid, 100., 0.02), std::invalid_argument);
+    CHECK_THROWS_AS(calculate_xy_shrinkage(invalid, invalid, 100., 0.02, 0.02), std::invalid_argument);
+}
+
+TEST_CASE("XY shrinkage uses both jaw accuracy limits without changing the correction", "[Calib][XYShrinkage][Regression]")
+{
+    const std::array<XYShrinkagePair, 3> x{{{120., 118.8, 118.8}, {}, {}}};
+    const std::array<XYShrinkagePair, 3> y{{{}, {80., 79.2, 79.2}, {}}};
+    const auto equal = calculate_xy_shrinkage(x, y, 100., 0.02, 0.02);
+    const auto mitutoyo = calculate_xy_shrinkage(x, y, 100., 0.02, 0.04);
+    const auto swapped = calculate_xy_shrinkage(x, y, 100., 0.04, 0.02);
+    CHECK_THAT(equal.axis_difference_bound, Catch::Matchers::WithinAbs(1. / 24., 1e-10));
+    CHECK_THAT(mitutoyo.axis_difference_bound, Catch::Matchers::WithinAbs(0.0625, 1e-10));
+    CHECK_THAT(swapped.axis_difference_bound, Catch::Matchers::WithinAbs(mitutoyo.axis_difference_bound, 1e-10));
+    CHECK_THAT(mitutoyo.xy_percent, Catch::Matchers::WithinAbs(99., 1e-10));
+    CHECK_THAT(mitutoyo.xy_percent, Catch::Matchers::WithinAbs(equal.xy_percent, 1e-10));
+    CHECK_THAT(mitutoyo.x_percent, Catch::Matchers::WithinAbs(equal.x_percent, 1e-10));
+    CHECK_THAT(mitutoyo.y_percent, Catch::Matchers::WithinAbs(equal.y_percent, 1e-10));
+}
+
+TEST_CASE("XY shrinkage validates each jaw accuracy independently", "[Calib][XYShrinkage]")
+{
+    const std::array<XYShrinkagePair, 3> valid{{{120., 120., 120.}, {}, {}}};
+    const double invalid = GENERATE(0., -0.01, std::numeric_limits<double>::infinity(),
+                                    std::numeric_limits<double>::quiet_NaN());
+    CHECK_THROWS_AS(calculate_xy_shrinkage(valid, valid, 100., invalid, 0.04), std::invalid_argument);
+    CHECK_THROWS_AS(calculate_xy_shrinkage(valid, valid, 100., 0.02, invalid), std::invalid_argument);
+}
+
+TEST_CASE("Calistar XY skew preserves diagonal sign and matches firmware geometry", "[Calib][XYSkew][Regression]")
+{
+    const double degrees = GENERATE(-0.5, 0., 0.5);
+    const double scale = GENERATE(0.99, 1.);
+    const double sine = std::sin(degrees * std::acos(-1.) / 180.);
+    const std::array<XYShrinkagePair, 3> axes{{{120., 120. * scale, 0.}, {80., 80. * scale, 0.}, {}}};
+    const std::array<XYShrinkagePair, 2> diagonals{{
+        {120., 120. * scale * std::sqrt(1. + sine), 120. * scale * std::sqrt(1. - sine)},
+        {80., 80. * scale * std::sqrt(1. + sine), 80. * scale * std::sqrt(1. - sine)}}};
+    const auto skew = calculate_calistar_xy_skew(axes, axes, diagonals);
+    CHECK_THAT(skew.degrees, Catch::Matchers::WithinAbs(degrees, 1e-10));
+    const double side = std::sqrt(2. * skew.ac * skew.ac + 2. * skew.bd * skew.bd - 4. * skew.ad * skew.ad) / 2.;
+    const double firmware = std::tan(std::acos(-1.) / 2. - std::acos(
+        (skew.ac * skew.ac - side * side - skew.ad * skew.ad) / (2. * side * skew.ad)));
+    CHECK_THAT(firmware, Catch::Matchers::WithinAbs(skew.factor, 1e-10));
+    auto reversed = diagonals;
+    for (auto& pair : reversed)
+        std::swap(pair.outside, pair.inside);
+    CHECK_THAT(calculate_calistar_xy_skew(axes, axes, reversed).degrees, Catch::Matchers::WithinAbs(-degrees, 1e-10));
+    // Verify the actual exported, rounded command, not only full-precision values.
+    std::string lengths = skew.command.substr(std::string("SET_SKEW XY=").size());
+    std::replace(lengths.begin(), lengths.end(), ',', ' ');
+    std::istringstream input(lengths);
+    input.imbue(std::locale::classic());
+    double ac = 0., bd = 0., ad = 0.;
+    REQUIRE(bool(input >> ac >> bd >> ad));
+    const double exported_side = std::sqrt(2. * ac * ac + 2. * bd * bd - 4. * ad * ad) / 2.;
+    const double exported_factor = std::tan(std::acos(-1.) / 2. - std::acos(
+        (ac * ac - exported_side * exported_side - ad * ad) / (2. * exported_side * ad)));
+    CHECK_THAT(exported_factor, Catch::Matchers::WithinAbs(skew.factor, 2e-8));
+}
+
+TEST_CASE("Calistar XY skew rejects incomplete or impossible measurements", "[Calib][XYSkew]")
+{
+    const std::array<XYShrinkagePair, 3> axes{{{120., 120., 0.}, {}, {}}};
+    const std::array<XYShrinkagePair, 3> empty_axes{};
+    const std::array<XYShrinkagePair, 2> diagonals{{{120., 120., 120.}, {}}};
+    const std::array<XYShrinkagePair, 2> empty_diagonals{};
+    CHECK_THROWS_AS(calculate_calistar_xy_skew(empty_axes, axes, diagonals), std::invalid_argument);
+    CHECK_THROWS_AS(calculate_calistar_xy_skew(axes, empty_axes, diagonals), std::invalid_argument);
+    CHECK_THROWS_AS(calculate_calistar_xy_skew(axes, axes, empty_diagonals), std::invalid_argument);
+    auto invalid = diagonals;
+    invalid[0].inside = 0.;
+    CHECK_THROWS_AS(calculate_calistar_xy_skew(axes, axes, invalid), std::invalid_argument);
+    invalid[0].inside = std::numeric_limits<double>::quiet_NaN();
+    CHECK_THROWS_AS(calculate_calistar_xy_skew(axes, axes, invalid), std::invalid_argument);
+    invalid[0] = {120., 180., 60.};
+    CHECK_THROWS_AS(calculate_calistar_xy_skew(axes, axes, invalid), std::invalid_argument);
 }
 
 namespace {

@@ -3,6 +3,10 @@
 #include <array>
 #include <cmath>
 #include <stdexcept>
+#include <iomanip>
+#include <locale>
+#include <sstream>
+#include <string>
 
 namespace Slic3r {
 
@@ -26,10 +30,11 @@ struct XYShrinkageResult
 
 inline XYShrinkageResult calculate_xy_shrinkage(const std::array<XYShrinkagePair, 3>& x,
                                                const std::array<XYShrinkagePair, 3>& y,
-                                               double test_percent, double caliper_accuracy)
+                                               double test_percent, double outside_accuracy, double inside_accuracy)
 {
     if (!std::isfinite(test_percent) || test_percent < 50. || test_percent > 150. ||
-        !std::isfinite(caliper_accuracy) || caliper_accuracy <= 0.)
+        !std::isfinite(outside_accuracy) || outside_accuracy <= 0. ||
+        !std::isfinite(inside_accuracy) || inside_accuracy <= 0.)
         throw std::invalid_argument("Invalid test shrinkage or caliper accuracy");
 
     struct Axis { double measured = 0.; double nominal = 0.; int count = 0; };
@@ -53,9 +58,79 @@ inline XYShrinkageResult calculate_xy_shrinkage(const std::array<XYShrinkagePair
     const double combined = test_percent * ((ax.measured + ay.measured) / (ax.nominal + ay.nominal));
     if (!std::isfinite(combined) || combined < 50. || combined > 150.)
         throw std::invalid_argument("Calculated shrinkage is outside the supported range");
-    // A conservative absolute error bound, not a statistical confidence interval.
+    // Each matched pair contributes one outside and one inside error bound.
+    // Keep this a worst-case bound: repeated readings do not remove bias.
+    const double bound = test_percent * (outside_accuracy + inside_accuracy) *
+        (ax.count / (2. * ax.nominal) + ay.count / (2. * ay.nominal));
+    if (!std::isfinite(bound))
+        throw std::invalid_argument("Caliper accuracy produces an invalid error bound");
     return {test_percent * (ax.measured / ax.nominal), test_percent * (ay.measured / ay.nominal), combined,
-            test_percent * caliper_accuracy * (ax.count / ax.nominal + ay.count / ay.nominal)};
+            bound};
+}
+
+struct XYSkewResult
+{
+    double degrees;
+    double factor;
+    double ac;
+    double bd;
+    double ad;
+    std::string command;
+};
+
+// D runs bottom-left to top-right; d runs top-left to bottom-right.
+// Normalize the different Calistar spans before using the parallelogram law,
+// matching calculateSkew() in the pinned upstream worksheet. Its axis inputs
+// are outside measurements; the paired inside readings remain for shrinkage.
+inline XYSkewResult calculate_calistar_xy_skew(const std::array<XYShrinkagePair, 3>& x,
+                                               const std::array<XYShrinkagePair, 3>& y,
+                                               const std::array<XYShrinkagePair, 2>& diagonals)
+{
+    const auto axis_ratio = [](const auto& pairs) {
+        double measured = 0., nominal = 0.;
+        for (const auto& pair : pairs) {
+            if (pair.nominal == 0. && pair.outside == 0. && pair.inside == 0.)
+                continue;
+            if (!std::isfinite(pair.nominal) || !std::isfinite(pair.outside) || pair.nominal <= 0. || pair.outside <= 0.)
+                throw std::invalid_argument("Invalid axis measurement");
+            measured += pair.outside;
+            nominal += pair.nominal;
+        }
+        const double ratio = measured / nominal;
+        if (!std::isfinite(ratio) || ratio < 0.5 || ratio > 1.5)
+            throw std::invalid_argument("Missing or implausible axis measurements");
+        return ratio;
+    };
+    const double x_ratio = axis_ratio(x), y_ratio = axis_ratio(y);
+    double p_sum = 0., q_sum = 0., nominal = 0.;
+    for (const auto& pair : diagonals) {
+        if (pair.nominal == 0. && pair.outside == 0. && pair.inside == 0.)
+            continue;
+        if (!std::isfinite(pair.nominal) || !std::isfinite(pair.outside) || !std::isfinite(pair.inside) ||
+            pair.nominal <= 0. || pair.outside <= 0. || pair.inside <= 0.)
+            throw std::invalid_argument("Each diagonal position requires both D and d");
+        p_sum += pair.outside;
+        q_sum += pair.inside;
+        nominal += pair.nominal;
+    }
+    const double p = p_sum / nominal, q = q_sum / nominal;
+    if (!std::isfinite(p) || !std::isfinite(q) || p < 0.5 || p > 1.5 || q < 0.5 || q > 1.5)
+        throw std::invalid_argument("Missing or implausible diagonal measurements");
+    const double cosine = (p * p - q * q) / (2. * x_ratio * y_ratio);
+    if (!std::isfinite(cosine) || std::abs(cosine) >= 1.)
+        throw std::invalid_argument("Impossible skew geometry");
+    const double angle = std::asin(cosine);
+    if (std::abs(angle) > 5. * std::acos(-1.) / 180.)
+        throw std::invalid_argument("Skew exceeds five degrees; check orientation and mechanics");
+    // Equivalent reference lengths, not raw measured Calistar distances.
+    // Kalico/Klipper recovers exactly this skew factor from these lengths.
+    const double ac = 100. * std::sqrt(1. + cosine);
+    const double bd = 100. * std::sqrt(1. - cosine);
+    const double ad = 100. / std::sqrt(2.);
+    std::ostringstream command;
+    command.imbue(std::locale::classic());
+    command << std::fixed << std::setprecision(6) << "SET_SKEW XY=" << ac << ',' << bd << ',' << ad;
+    return {angle * 180. / std::acos(-1.), std::tan(angle), ac, bd, ad, command.str()};
 }
 
 } // namespace Slic3r

@@ -14,6 +14,9 @@
 #include <wx/textctrl.h>
 #include <wx/button.h>
 #include <wx/hyperlink.h>
+#include <wx/statbmp.h>
+#include <wx/checkbox.h>
+#include <wx/clipbrd.h>
 #include <algorithm>
 #include <cmath>
 #include "libslic3r/XYShrinkageCalibration.hpp"
@@ -172,16 +175,35 @@ public:
     {
         SetScrollRate(0, FromDIP(10));
         auto* content = new wxBoxSizer(wxVERTICAL);
-        auto* title = new wxStaticText(this, wxID_ANY, _L("XY Shrinkage Calibration"));
+        auto* title = new wxStaticText(this, wxID_ANY, _L("Calistar XY Shrinkage and Skew Calibration"));
         title->SetFont(Label::Head_14);
         content->Add(title, 0, wxBOTTOM, FromDIP(16));
         auto* instructions = new wxStaticText(this, wxID_ANY,
             _L("1. Load the Calistar 120 x 3 test. Use one filament and your calibrated flow settings. The test object disables contour and hole compensation without changing your process preset. Keep the model at 100% scale and its original orientation. Record the filament Shrinkage (XY) percentage used for the print.\n\n"
                "2. Let the print cool completely, then remove it from the bed. With the missing wedge in the central disk at the upper right, X is left-right and Y is up-down. Measure above the first-layer edge.\n\n"
                "3. Enter matching outside and inside readings for each position you measure, starting with the outermost (120 mm), then 80 and 40 mm. Leave unused pairs blank; include at least one complete pair on each axis.\n\n"
-               "4. Calculate, review X and Y, then apply to the named filament. Orca uses one uniform XY percentage. This does not calibrate printer motion or skew; investigate unequal axes or oversized results first."));
+               "4. Calculate, review X and Y, then apply to the named filament. Orca uses one uniform XY percentage. XY skew is a separate printer correction in the section below; investigate unequal axes or oversized results before applying shrinkage."));
         instructions->Wrap(FromDIP(760));
         content->Add(instructions, 0, wxBOTTOM, FromDIP(16));
+        auto* measuring = new wxStaticText(this, wxID_ANY, _L("How to measure the cooled print"));
+        measuring->SetFont(Label::Head_14);
+        content->Add(measuring, 0, wxBOTTOM, FromDIP(12));
+        auto* measuring_steps = new wxStaticText(this, wxID_ANY,
+            _L("Place the print top-side up, with the center notch pointing to the upper right. X runs left-right; Y runs bottom-top. Zero your calipers with the jaws closed.\n\n"
+               "OUTSIDE (blue arrows): close the large jaws gently around the two matching outside faces. INSIDE (red arrows): open the small jaws against the two matching inside faces. Use the built-in caliper rests and measure from the TOP; measuring inside from underneath gives the wrong contact position.\n\n"
+               "Match the labels at both ends: x1 with x1, x2 with x2, and x3 with x3; repeat for y1, y2 and y3. Keep the calipers parallel to that axis, with both jaws flat against the faces. Avoid chamfers, corners, seams and the first-layer lip. Do not squeeze the frame.\n\n"
+               "For each position, enter BOTH outside and inside readings. They have the SAME nominal length even though they use different contact faces. Do not subtract the frame thickness. Reseat the calipers three times; if readings agree, enter their average. Recheck readings that vary noticeably.\n\n"
+               "Use x/y measurements for shrinkage. The D/d diagonal measurements are optional and are used only by the separate XY skew calculator below."));
+        measuring_steps->Wrap(FromDIP(760));
+        content->Add(measuring_steps, 0, wxBOTTOM, FromDIP(16));
+        wxImage guide;
+        if (guide.LoadFile(wxString::FromUTF8((Slic3r::resources_dir() + "/calib/xy_shrinkage/measurement_guide.png").c_str()), wxBITMAP_TYPE_PNG)
+            && guide.GetWidth() >= 685 && guide.GetHeight() >= 835) {
+            // Keep the upstream asset intact; omit its page margins in the UI.
+            m_guide = guide.GetSubImage(wxRect(110, 275, 575, 560));
+            m_guide_bitmap = new wxStaticBitmap(this, wxID_ANY, wxBitmap(m_guide));
+            content->Add(m_guide_bitmap, 0, wxBOTTOM, FromDIP(12));
+        }
         content->Add(new wxHyperlinkCtrl(this, wxID_ANY, _L("Calistar measurement guide and source (GPL-3.0)"),
             "https://github.com/dirtdigger/fleur_de_cali/wiki/Measuring"), 0, wxBOTTOM, FromDIP(16));
         auto* generate = new wxButton(this, wxID_ANY, _L("Load Calistar test model"));
@@ -190,18 +212,30 @@ public:
         settings->Add(new wxStaticText(this, wxID_ANY, _L("Shrinkage (XY) used for test (%)")), 0, wxALIGN_CENTER_VERTICAL);
         m_test_percent = new wxTextCtrl(this, wxID_ANY, "100.0000");
         settings->Add(m_test_percent);
-        settings->Add(new wxStaticText(this, wxID_ANY, _L("Caliper accuracy (+/- mm)")), 0, wxALIGN_CENTER_VERTICAL);
-        m_accuracy = new wxTextCtrl(this, wxID_ANY, "0.02");
-        settings->Add(m_accuracy);
+        settings->Add(new wxStaticText(this, wxID_ANY, _L("Outside jaw accuracy (+/- mm)")), 0, wxALIGN_CENTER_VERTICAL);
+        m_outside_accuracy = new wxTextCtrl(this, wxID_ANY, "0.02");
+        m_outside_accuracy->SetToolTip(_L("Enter the positive outside-measurement error limit, not the display resolution. Example: enter 0.02 for +/-0.02 mm."));
+        settings->Add(m_outside_accuracy);
+        settings->Add(new wxStaticText(this, wxID_ANY, _L("Inside jaw accuracy (+/- mm)")), 0, wxALIGN_CENTER_VERTICAL);
+        m_inside_accuracy = new wxTextCtrl(this, wxID_ANY, "0.04");
+        m_inside_accuracy->SetToolTip(_L("Enter the positive inside-measurement error limit. The defaults, outside 0.02 and inside 0.04 mm, match the Mitutoyo CD-6 inch ASX. Check your instrument specifications."));
+        settings->Add(m_inside_accuracy);
         content->Add(settings, 0, wxBOTTOM, FromDIP(16));
 
         auto* measurements = new wxFlexGridSizer(5, FromDIP(8), FromDIP(12));
-        for (const auto& label : {_L("Position (mm)"), _L("X outside"), _L("X inside"), _L("Y outside"), _L("Y inside")})
+        for (const auto& label : {_L("Measuring faces / nominal"), _L("X outside"), _L("X inside"), _L("Y outside"), _L("Y inside")})
             measurements->Add(new wxStaticText(this, wxID_ANY, label));
+        const std::array<wxString, 3> positions{{_L("x1 / y1 - outermost - 120 mm"),
+                                                _L("x2 / y2 - middle - 80 mm"),
+                                                _L("x3 / y3 - innermost - 40 mm")}};
         for (size_t i = 0; i < m_readings.size(); ++i) {
-            measurements->Add(new wxStaticText(this, wxID_ANY, wxString::Format("%d", 120 - int(i) * 40)), 0, wxALIGN_CENTER_VERTICAL);
-            for (auto*& field : m_readings[i]) {
+            measurements->Add(new wxStaticText(this, wxID_ANY, positions[i]), 0, wxALIGN_CENTER_VERTICAL);
+            for (size_t column = 0; column < m_readings[i].size(); ++column) {
+                auto*& field = m_readings[i][column];
                 field = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(FromDIP(100), -1));
+                field->SetToolTip(column % 2 == 0
+                    ? _L("Use the large outside jaws on the matching blue-arrow faces. Enter the average measured length in mm, not the error or nominal length.")
+                    : _L("Use the small inside jaws from the top, seated on the caliper rests, on the matching red-arrow faces. Enter the average measured length in mm."));
                 measurements->Add(field, 0, wxEXPAND);
                 field->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { invalidate(); });
             }
@@ -217,16 +251,64 @@ public:
         auto* explanation = new wxStaticText(this, wxID_ANY,
             _L("New Shrinkage (XY) = test percentage x sum of measured lengths / sum of nominal lengths.\n"
                "100% means no shrinkage. A 99% result makes Orca enlarge XY by 100/99. Applying leaves Z shrinkage, flow, contour and hole compensation unchanged. Save the filament preset afterward.\n"
-               "The axis comparison uses a conservative bound based on the entered caliper accuracy; it cannot account for warping, caliper bias, skew or printer motion errors."));
+               "The axis comparison uses both jaw accuracy limits as conservative error bounds. These limits do not change the calculated shrinkage and are not reduced by averaging repeated readings. Warping, technique, skew and printer motion can introduce additional error."));
         explanation->Wrap(FromDIP(760));
         content->Add(explanation);
+        auto* skew_title = new wxStaticText(this, wxID_ANY, _L("XY Skew - Kalico / Klipper"));
+        skew_title->SetFont(Label::Head_14);
+        content->Add(skew_title, 0, wxTOP | wxBOTTOM, FromDIP(16));
+        auto* skew_guide = new wxStaticText(this, wxID_ANY,
+            _L("Skew corrects the angle between printer axes. It is stored in firmware, separately from filament shrinkage.\n\n"
+               "For an initial calibration, print with XY skew correction disabled throughout the print, including your start macro. The model loader cannot disable firmware correction. Keep the model unrotated and unscaled.\n\n"
+               "With the center notch at the upper right, D runs bottom-left to top-right; d runs top-left to bottom-right. Use the LARGE outside jaws on the blue-arrow diagonal faces in the diagram. Enter both D1/d1 (120 mm) and, optionally, D2/d2 (80 mm). Do not use inside jaws or enter X/Y side lengths in these fields.\n\n"
+               "Also enter outside X and Y readings in the table above. Calculate to see signed skew and a command preview. If correction was already enabled, use the result only as a residual check; it is not an iterative replacement for your existing correction. This flat model does not measure XZ or YZ skew."));
+        skew_guide->Wrap(FromDIP(760));
+        content->Add(skew_guide, 0, wxBOTTOM, FromDIP(16));
+        auto* diagonal_grid = new wxFlexGridSizer(3, FromDIP(8), FromDIP(12));
+        for (const auto& label : {_L("Diagonal faces / nominal"), _L("D outside (mm)"), _L("d outside (mm)")})
+            diagonal_grid->Add(new wxStaticText(this, wxID_ANY, label));
+        for (size_t row = 0; row < m_diagonals.size(); ++row) {
+            diagonal_grid->Add(new wxStaticText(this, wxID_ANY, row == 0 ? _L("D1 / d1 - 120 mm") : _L("D2 / d2 - 80 mm")));
+            for (auto*& field : m_diagonals[row]) {
+                field = new wxTextCtrl(this, wxID_ANY);
+                diagonal_grid->Add(field);
+                field->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { invalidate_skew(); });
+            }
+        }
+        content->Add(diagonal_grid, 0, wxBOTTOM, FromDIP(16));
+        m_skew_disabled = new wxCheckBox(this, wxID_ANY, _L("This print was made with XY skew correction disabled"));
+        content->Add(m_skew_disabled, 0, wxBOTTOM, FromDIP(12));
+        m_skew_disabled->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) { invalidate_skew(); });
+        auto* calculate_skew = new wxButton(this, wxID_ANY, _L("Calculate XY skew"));
+        calculate_skew->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { calculate_skew_result(); });
+        content->Add(calculate_skew, 0, wxBOTTOM, FromDIP(12));
+        m_skew_result = new wxStaticText(this, wxID_ANY, _L("Enter outside X/Y and paired diagonal readings."));
+        content->Add(m_skew_result, 0, wxBOTTOM, FromDIP(12));
+        m_skew_command = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(FromDIP(720), -1), wxTE_READONLY);
+        content->Add(m_skew_command, 0, wxBOTTOM, FromDIP(12));
+        m_copy_skew = new wxButton(this, wxID_ANY, _L("Copy command (does not send to printer)"));
+        m_copy_skew->Disable();
+        m_copy_skew->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+            if (!m_skew_command->IsEmpty() && wxTheClipboard->Open()) {
+                wxTheClipboard->SetData(new wxTextDataObject(m_skew_command->GetValue()));
+                wxTheClipboard->Close();
+            }
+        });
+        content->Add(m_copy_skew, 0, wxBOTTOM, FromDIP(12));
+        auto* firmware_steps = new wxStaticText(this, wxID_ANY,
+            _L("To apply manually: enable [skew_correction] in your printer configuration, then run the generated SET_SKEW command in the printer console. Save with SKEW_PROFILE SAVE=calistar_xy followed by SAVE_CONFIG when the printer is idle. SAVE_CONFIG restarts firmware.\n"
+               "Load that profile in your start macro after homing and edge/purge moves. Verify with a new print made with correction enabled. SET_SKEW XY changes only XY; existing XZ/YZ values are retained. This page never sends commands, changes firmware or edits your start G-code."));
+        firmware_steps->Wrap(FromDIP(760));
+        content->Add(firmware_steps);
         auto* layout = new wxBoxSizer(wxVERTICAL);
         layout->Add(content, 0, wxALL, FromDIP(28));
         SetSizerAndFit(layout);
+        rescale();
         wxGetApp().UpdateDarkUI(this);
         capture_baseline();
         m_test_percent->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { invalidate(); });
-        m_accuracy->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { invalidate(); });
+        m_outside_accuracy->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { invalidate(); });
+        m_inside_accuracy->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { invalidate(); });
         calculate->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { calculate_result(); });
         m_apply->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { apply_result(); });
         generate->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
@@ -250,6 +332,10 @@ public:
                 for (auto& row : m_readings)
                     for (auto* field : row)
                         field->ChangeValue(wxEmptyString);
+                for (auto& row : m_diagonals)
+                    for (auto* field : row)
+                        field->ChangeValue(wxEmptyString);
+                m_skew_disabled->SetValue(false);
                 capture_baseline();
                 invalidate();
             });
@@ -267,14 +353,28 @@ public:
         });
     }
 
-    void rescale() { Layout(); FitInside(); }
+    void rescale()
+    {
+        if (m_guide_bitmap)
+            m_guide_bitmap->SetBitmap(wxBitmap(m_guide.Scale(FromDIP(575), FromDIP(560), wxIMAGE_QUALITY_HIGH)));
+        Layout();
+        FitInside();
+    }
 
 private:
     std::array<std::array<wxTextCtrl*, 4>, 3> m_readings{};
+    std::array<std::array<wxTextCtrl*, 2>, 2> m_diagonals{};
+    wxCheckBox* m_skew_disabled{nullptr};
+    wxStaticText* m_skew_result{nullptr};
+    wxTextCtrl* m_skew_command{nullptr};
+    wxButton* m_copy_skew{nullptr};
     wxTextCtrl* m_test_percent{nullptr};
-    wxTextCtrl* m_accuracy{nullptr};
+    wxTextCtrl* m_outside_accuracy{nullptr};
+    wxTextCtrl* m_inside_accuracy{nullptr};
     wxStaticText* m_result{nullptr};
     wxButton* m_apply{nullptr};
+    wxImage m_guide;
+    wxStaticBitmap* m_guide_bitmap{nullptr};
     double m_suggested = 100.;
     std::string m_target_name;
     std::string m_target_shrink;
@@ -289,8 +389,72 @@ private:
 
     void invalidate()
     {
+        invalidate_skew();
         m_apply->Disable();
         set_result(_L("Enter paired measurements to calculate shrinkage."));
+    }
+
+    void invalidate_skew()
+    {
+        if (m_skew_command)
+            m_skew_command->ChangeValue(wxEmptyString);
+        if (m_copy_skew)
+            m_copy_skew->Disable();
+        if (m_skew_result)
+            m_skew_result->SetLabel(_L("Enter outside X/Y and paired diagonal readings."));
+        Layout();
+        FitInside();
+    }
+
+    void calculate_skew_result()
+    {
+        invalidate_skew();
+        auto report = [this](const wxString& text) {
+            m_skew_result->SetLabel(text);
+            m_skew_result->Wrap(FromDIP(760));
+            Layout();
+            FitInside();
+        };
+        std::array<XYShrinkagePair, 3> x{}, y{};
+        for (size_t row = 0; row < m_readings.size(); ++row) {
+            for (size_t axis = 0; axis < 2; ++axis) {
+                const auto* field = m_readings[row][axis * 2];
+                if (field->IsEmpty())
+                    continue;
+                auto& pair = axis == 0 ? x[row] : y[row];
+                pair.nominal = 120. - row * 40.;
+                if (!field->GetValue().ToDouble(&pair.outside)) {
+                    report(_L("Enter valid outside X and Y measurements in the table above."));
+                    return;
+                }
+            }
+        }
+        std::array<XYShrinkagePair, 2> diagonals{};
+        for (size_t row = 0; row < m_diagonals.size(); ++row) {
+            if (m_diagonals[row][0]->IsEmpty() && m_diagonals[row][1]->IsEmpty())
+                continue;
+            auto& pair = diagonals[row];
+            pair.nominal = 120. - row * 40.;
+            if (!m_diagonals[row][0]->GetValue().ToDouble(&pair.outside) ||
+                !m_diagonals[row][1]->GetValue().ToDouble(&pair.inside)) {
+                report(_L("Each diagonal position needs both its D and d outside readings."));
+                return;
+            }
+        }
+        try {
+            const auto skew = calculate_calistar_xy_skew(x, y, diagonals);
+            wxString message = wxString::Format(_L("XY skew correction angle: %.6f degrees\nSkew factor: %.8f\n"), skew.degrees, skew.factor);
+            if (m_skew_disabled->GetValue()) {
+                m_skew_command->ChangeValue(wxString::FromUTF8(skew.command.c_str()));
+                m_copy_skew->Enable();
+                message += _L("The command uses equivalent reference lengths calculated from the angle, not your raw Calistar readings. Review before applying to the printer.");
+            } else {
+                message += _L("Residual measurement only. Command export requires a print made with XY skew correction disabled, including in the start macro.");
+            }
+            report(message);
+        } catch (const std::invalid_argument&) {
+            report(_L("Check the outside X/Y readings, D/d pairing, orientation and nominal spans. Measurements must be positive and finite, with plausible geometry and skew within five degrees."));
+        }
     }
 
     void capture_baseline()
@@ -312,9 +476,11 @@ private:
     {
         m_apply->Disable();
         std::array<XYShrinkagePair, 3> x{}, y{};
-        double baseline = 0., accuracy = 0.;
-        if (!m_test_percent->GetValue().ToDouble(&baseline) || !m_accuracy->GetValue().ToDouble(&accuracy)) {
-            set_result(_L("Enter a valid test percentage and caliper accuracy."));
+        double baseline = 0., outside_accuracy = 0., inside_accuracy = 0.;
+        if (!m_test_percent->GetValue().ToDouble(&baseline) ||
+            !m_outside_accuracy->GetValue().ToDouble(&outside_accuracy) ||
+            !m_inside_accuracy->GetValue().ToDouble(&inside_accuracy)) {
+            set_result(_L("Enter a valid test percentage and both jaw accuracy limits."));
             return;
         }
         for (size_t i = 0; i < m_readings.size(); ++i) {
@@ -332,7 +498,7 @@ private:
             }
         }
         try {
-            const auto result = calculate_xy_shrinkage(x, y, baseline, accuracy);
+            const auto result = calculate_xy_shrinkage(x, y, baseline, outside_accuracy, inside_accuracy);
             if (!wxGetApp().preset_bundle)
                 return;
             const auto& preset = wxGetApp().preset_bundle->filaments.get_edited_preset();
@@ -353,7 +519,7 @@ private:
             }
             set_result(message);
         } catch (const std::invalid_argument&) {
-            set_result(_L("Enter positive, finite paired readings on both axes, a test percentage from 50 to 150, and positive caliper accuracy. The calculated percentage must also be from 50 to 150."));
+            set_result(_L("Enter positive, finite paired readings on both axes, a test percentage from 50 to 150, and positive, finite outside and inside jaw accuracy limits. The calculated percentage must also be from 50 to 150."));
         }
     }
 
@@ -877,7 +1043,7 @@ void CalibrationPanel::init_tabpanel() {
     m_contour_panel = new ContourCompensationPanel(m_tabpanel);
     m_tabpanel->AddPage(m_contour_panel, _L("Contour Compensation"), false);
     m_xy_shrinkage_panel = new XYShrinkagePanel(m_tabpanel);
-    m_tabpanel->AddPage(m_xy_shrinkage_panel, _L("XY Shrinkage"), false);
+    m_tabpanel->AddPage(m_xy_shrinkage_panel, _L("XY Shrinkage / Skew"), false);
 
     // ORCA use standard paddings and keep arrow icon for consistent look between sidebars
     //for (int i = 0; i < (int)CALI_MODE_COUNT; i++)
