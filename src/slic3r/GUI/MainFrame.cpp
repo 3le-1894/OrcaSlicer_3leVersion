@@ -3709,6 +3709,15 @@ void MainFrame::init_menubar_as_editor()
         }, "", nullptr,
         [this]() { return m_plater && m_plater->is_view3D_shown(); }, this);
 
+    append_menu_item(m_topbar->GetCalibMenu(), wxID_ANY, _L("XY Shrinkage"), _L("Calibrate filament XY shrinkage using Calistar"),
+        [this](wxCommandEvent&) {
+            if (m_calibration) {
+                select_tab(TAB_ID_CALIBRATION);
+                m_calibration->show_xy_shrinkage();
+            }
+        }, "", nullptr,
+        [this]() { return m_plater && m_plater->is_view3D_shown(); }, this);
+
     m_topbar->GetCalibMenu()->AppendSeparator();
 
     // VFA
@@ -3961,6 +3970,15 @@ void MainFrame::init_menubar_as_editor()
         [this](wxCommandEvent&) {
             if (m_plater)
                 CallAfter([this]() { m_plater->calib_contour_compensation(); });
+        }, "", nullptr,
+        [this]() { return m_plater && m_plater->is_view3D_shown(); }, this);
+
+    append_menu_item(calib_menu, wxID_ANY, _L("XY Shrinkage"), _L("Calibrate filament XY shrinkage using Calistar"),
+        [this](wxCommandEvent&) {
+            if (m_calibration) {
+                select_tab(TAB_ID_CALIBRATION);
+                m_calibration->show_xy_shrinkage();
+            }
         }, "", nullptr,
         [this]() { return m_plater && m_plater->is_view3D_shown(); }, this);
 

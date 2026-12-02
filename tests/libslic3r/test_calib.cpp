@@ -1,6 +1,7 @@
 #include <catch2/catch_all.hpp>
 
 #include <algorithm>
+#include <limits>
 #include <sstream>
 #include <string>
 
@@ -8,8 +9,52 @@
 #include "libslic3r/Model.hpp"
 #include "libslic3r/TriangleMesh.hpp"
 #include "libslic3r/PrintConfig.hpp"
+#include "libslic3r/XYShrinkageCalibration.hpp"
 
 using namespace Slic3r;
+
+TEST_CASE("XY shrinkage cancels paired contour offsets and respects the test baseline", "[Calib][XYShrinkage][Regression]")
+{
+    // One percent physical contraction plus opposite 0.2 mm surface offsets.
+    const std::array<XYShrinkagePair, 3> readings{{{120., 119., 118.6}, {80., 79.4, 79.}, {40., 39.8, 39.4}}};
+    const auto result = calculate_xy_shrinkage(readings, readings, 100., 0.02);
+    CHECK_THAT(result.x_percent, Catch::Matchers::WithinAbs(99., 1e-10));
+    CHECK_THAT(result.y_percent, Catch::Matchers::WithinAbs(99., 1e-10));
+    CHECK_THAT(result.xy_percent, Catch::Matchers::WithinAbs(99., 1e-10));
+
+    // A verification print at the corrected baseline is nominal: do not compound.
+    const std::array<XYShrinkagePair, 3> corrected{{{120., 120.2, 119.8}, {80., 80.2, 79.8}, {40., 40.2, 39.8}}};
+    const auto verification = calculate_xy_shrinkage(corrected, corrected, result.xy_percent, 0.02);
+    CHECK_THAT(verification.xy_percent, Catch::Matchers::WithinAbs(99., 1e-10));
+}
+
+TEST_CASE("XY shrinkage weights valid paired lengths like the Calistar worksheet", "[Calib][XYShrinkage]")
+{
+    const std::array<XYShrinkagePair, 3> x{{{120., 118.8, 118.8}, {}, {}}};
+    const std::array<XYShrinkagePair, 3> y{{{}, {80., 79.6, 79.6}, {}}};
+    const auto result = calculate_xy_shrinkage(x, y, 99., 0.02);
+    CHECK_THAT(result.x_percent, Catch::Matchers::WithinAbs(98.01, 1e-10));
+    CHECK_THAT(result.y_percent, Catch::Matchers::WithinAbs(98.505, 1e-10));
+    CHECK_THAT(result.xy_percent, Catch::Matchers::WithinAbs(98.208, 1e-10));
+    CHECK(std::abs(result.x_percent - result.y_percent) > result.axis_difference_bound);
+}
+
+TEST_CASE("XY shrinkage rejects missing invalid and out of range measurements", "[Calib][XYShrinkage]")
+{
+    const std::array<XYShrinkagePair, 3> valid{{{120., 120., 120.}, {}, {}}};
+    const std::array<XYShrinkagePair, 3> empty{};
+    CHECK_THROWS_AS(calculate_xy_shrinkage(empty, valid, 100., 0.02), std::invalid_argument);
+    CHECK_THROWS_AS(calculate_xy_shrinkage(valid, empty, 100., 0.02), std::invalid_argument);
+    CHECK_THROWS_AS(calculate_xy_shrinkage(valid, valid, 0., 0.02), std::invalid_argument);
+    CHECK_THROWS_AS(calculate_xy_shrinkage(valid, valid, 100., 0.), std::invalid_argument);
+    auto invalid = valid;
+    invalid[0].inside = 0.;
+    CHECK_THROWS_AS(calculate_xy_shrinkage(invalid, valid, 100., 0.02), std::invalid_argument);
+    invalid[0].inside = std::numeric_limits<double>::quiet_NaN();
+    CHECK_THROWS_AS(calculate_xy_shrinkage(invalid, valid, 100., 0.02), std::invalid_argument);
+    invalid[0] = {120., 20., 20.};
+    CHECK_THROWS_AS(calculate_xy_shrinkage(invalid, invalid, 100., 0.02), std::invalid_argument);
+}
 
 namespace {
 

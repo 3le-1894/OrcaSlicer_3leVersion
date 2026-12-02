@@ -13,7 +13,10 @@
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
 #include <wx/button.h>
+#include <wx/hyperlink.h>
+#include <algorithm>
 #include <cmath>
+#include "libslic3r/XYShrinkageCalibration.hpp"
 
 #include "DeviceCore/DevManager.h"
 
@@ -160,6 +163,225 @@ private:
     wxTextCtrl* m_diameter_1{ nullptr };
     wxTextCtrl* m_diameter_2{ nullptr };
     wxTextCtrl* m_diameter_3{ nullptr };
+};
+
+class XYShrinkagePanel : public wxScrolledWindow
+{
+public:
+    explicit XYShrinkagePanel(wxWindow* parent) : wxScrolledWindow(parent, wxID_ANY)
+    {
+        SetScrollRate(0, FromDIP(10));
+        auto* content = new wxBoxSizer(wxVERTICAL);
+        auto* title = new wxStaticText(this, wxID_ANY, _L("XY Shrinkage Calibration"));
+        title->SetFont(Label::Head_14);
+        content->Add(title, 0, wxBOTTOM, FromDIP(16));
+        auto* instructions = new wxStaticText(this, wxID_ANY,
+            _L("1. Load the Calistar 120 x 3 test. Use one filament and your calibrated flow settings. The test object disables contour and hole compensation without changing your process preset. Keep the model at 100% scale and its original orientation. Record the filament Shrinkage (XY) percentage used for the print.\n\n"
+               "2. Let the print cool completely, then remove it from the bed. With the missing wedge in the central disk at the upper right, X is left-right and Y is up-down. Measure above the first-layer edge.\n\n"
+               "3. Enter matching outside and inside readings for each position you measure, starting with the outermost (120 mm), then 80 and 40 mm. Leave unused pairs blank; include at least one complete pair on each axis.\n\n"
+               "4. Calculate, review X and Y, then apply to the named filament. Orca uses one uniform XY percentage. This does not calibrate printer motion or skew; investigate unequal axes or oversized results first."));
+        instructions->Wrap(FromDIP(760));
+        content->Add(instructions, 0, wxBOTTOM, FromDIP(16));
+        content->Add(new wxHyperlinkCtrl(this, wxID_ANY, _L("Calistar measurement guide and source (GPL-3.0)"),
+            "https://github.com/dirtdigger/fleur_de_cali/wiki/Measuring"), 0, wxBOTTOM, FromDIP(16));
+        auto* generate = new wxButton(this, wxID_ANY, _L("Load Calistar test model"));
+        content->Add(generate, 0, wxBOTTOM, FromDIP(16));
+        auto* settings = new wxFlexGridSizer(2, FromDIP(8), FromDIP(12));
+        settings->Add(new wxStaticText(this, wxID_ANY, _L("Shrinkage (XY) used for test (%)")), 0, wxALIGN_CENTER_VERTICAL);
+        m_test_percent = new wxTextCtrl(this, wxID_ANY, "100.0000");
+        settings->Add(m_test_percent);
+        settings->Add(new wxStaticText(this, wxID_ANY, _L("Caliper accuracy (+/- mm)")), 0, wxALIGN_CENTER_VERTICAL);
+        m_accuracy = new wxTextCtrl(this, wxID_ANY, "0.02");
+        settings->Add(m_accuracy);
+        content->Add(settings, 0, wxBOTTOM, FromDIP(16));
+
+        auto* measurements = new wxFlexGridSizer(5, FromDIP(8), FromDIP(12));
+        for (const auto& label : {_L("Position (mm)"), _L("X outside"), _L("X inside"), _L("Y outside"), _L("Y inside")})
+            measurements->Add(new wxStaticText(this, wxID_ANY, label));
+        for (size_t i = 0; i < m_readings.size(); ++i) {
+            measurements->Add(new wxStaticText(this, wxID_ANY, wxString::Format("%d", 120 - int(i) * 40)), 0, wxALIGN_CENTER_VERTICAL);
+            for (auto*& field : m_readings[i]) {
+                field = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(FromDIP(100), -1));
+                measurements->Add(field, 0, wxEXPAND);
+                field->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { invalidate(); });
+            }
+        }
+        content->Add(measurements, 0, wxBOTTOM, FromDIP(16));
+        auto* calculate = new wxButton(this, wxID_ANY, _L("Calculate XY shrinkage"));
+        m_apply = new wxButton(this, wxID_ANY, _L("Apply to selected filament (all nozzle variants)"));
+        m_apply->Disable();
+        content->Add(calculate, 0, wxBOTTOM, FromDIP(8));
+        content->Add(m_apply, 0, wxBOTTOM, FromDIP(16));
+        m_result = new wxStaticText(this, wxID_ANY, _L("Enter paired measurements to calculate shrinkage."));
+        content->Add(m_result, 0, wxBOTTOM, FromDIP(16));
+        auto* explanation = new wxStaticText(this, wxID_ANY,
+            _L("New Shrinkage (XY) = test percentage x sum of measured lengths / sum of nominal lengths.\n"
+               "100% means no shrinkage. A 99% result makes Orca enlarge XY by 100/99. Applying leaves Z shrinkage, flow, contour and hole compensation unchanged. Save the filament preset afterward.\n"
+               "The axis comparison uses a conservative bound based on the entered caliper accuracy; it cannot account for warping, caliper bias, skew or printer motion errors."));
+        explanation->Wrap(FromDIP(760));
+        content->Add(explanation);
+        auto* layout = new wxBoxSizer(wxVERTICAL);
+        layout->Add(content, 0, wxALL, FromDIP(28));
+        SetSizerAndFit(layout);
+        wxGetApp().UpdateDarkUI(this);
+        capture_baseline();
+        m_test_percent->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { invalidate(); });
+        m_accuracy->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { invalidate(); });
+        calculate->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { calculate_result(); });
+        m_apply->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { apply_result(); });
+        generate->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+            CallAfter([this]() {
+                auto* plater = wxGetApp().plater();
+                if (!plater || plater->new_project(false, false, _L("XY Shrinkage")) == wxID_CANCEL)
+                    return;
+                wxGetApp().mainframe->select_tab(TAB_ID_PREPARE);
+                const auto loaded = plater->load_files(std::vector<std::string>{Slic3r::resources_dir() + "/calib/xy_shrinkage/calistar_120x3.stl"}, LoadStrategy::LoadModel);
+                if (loaded.empty()) {
+                    set_result(_L("Unable to load the Calistar model."));
+                    return;
+                }
+                for (const size_t index : loaded) {
+                    auto& config = plater->model().objects[index]->config;
+                    config.set_key_value("xy_contour_compensation", new ConfigOptionFloat(0.));
+                    config.set_key_value("xy_hole_compensation", new ConfigOptionFloat(0.));
+                    config.set_key_value("enable_circle_compensation", new ConfigOptionBool(false));
+                }
+                plater->changed_objects(loaded);
+                for (auto& row : m_readings)
+                    for (auto* field : row)
+                        field->ChangeValue(wxEmptyString);
+                capture_baseline();
+                invalidate();
+            });
+        });
+        Bind(wxEVT_SHOW, [this](wxShowEvent& event) {
+            if (event.IsShown()) {
+                bool empty = true;
+                for (const auto& row : m_readings)
+                    for (const auto* field : row)
+                        empty &= field->IsEmpty();
+                if (empty)
+                    capture_baseline();
+            }
+            event.Skip();
+        });
+    }
+
+    void rescale() { Layout(); FitInside(); }
+
+private:
+    std::array<std::array<wxTextCtrl*, 4>, 3> m_readings{};
+    wxTextCtrl* m_test_percent{nullptr};
+    wxTextCtrl* m_accuracy{nullptr};
+    wxStaticText* m_result{nullptr};
+    wxButton* m_apply{nullptr};
+    double m_suggested = 100.;
+    std::string m_target_name;
+    std::string m_target_shrink;
+
+    void set_result(const wxString& text)
+    {
+        m_result->SetLabel(text);
+        m_result->Wrap(FromDIP(760));
+        Layout();
+        FitInside();
+    }
+
+    void invalidate()
+    {
+        m_apply->Disable();
+        set_result(_L("Enter paired measurements to calculate shrinkage."));
+    }
+
+    void capture_baseline()
+    {
+        if (!wxGetApp().preset_bundle)
+            return;
+        const auto* shrink = wxGetApp().preset_bundle->filaments.get_edited_preset().config.option<ConfigOptionPercents>("filament_shrink");
+        if (shrink && !shrink->values.empty()) {
+            const double first = shrink->values.front();
+            const bool uniform = std::all_of(shrink->values.begin(), shrink->values.end(),
+                [first](double value) { return value == first; });
+            // A variant-specific preset needs the actual value used for the
+            // test, not an arbitrary first nozzle's value.
+            m_test_percent->ChangeValue(uniform ? wxString::Format("%.6f", first) : wxString());
+        }
+    }
+
+    void calculate_result()
+    {
+        m_apply->Disable();
+        std::array<XYShrinkagePair, 3> x{}, y{};
+        double baseline = 0., accuracy = 0.;
+        if (!m_test_percent->GetValue().ToDouble(&baseline) || !m_accuracy->GetValue().ToDouble(&accuracy)) {
+            set_result(_L("Enter a valid test percentage and caliper accuracy."));
+            return;
+        }
+        for (size_t i = 0; i < m_readings.size(); ++i) {
+            for (size_t axis = 0; axis < 2; ++axis) {
+                const auto* outside = m_readings[i][axis * 2];
+                const auto* inside = m_readings[i][axis * 2 + 1];
+                if (outside->IsEmpty() && inside->IsEmpty())
+                    continue;
+                auto& pair = axis == 0 ? x[i] : y[i];
+                pair.nominal = 120. - i * 40.;
+                if (!outside->GetValue().ToDouble(&pair.outside) || !inside->GetValue().ToDouble(&pair.inside)) {
+                    set_result(_L("Each used position needs both outside and inside measurements."));
+                    return;
+                }
+            }
+        }
+        try {
+            const auto result = calculate_xy_shrinkage(x, y, baseline, accuracy);
+            if (!wxGetApp().preset_bundle)
+                return;
+            const auto& preset = wxGetApp().preset_bundle->filaments.get_edited_preset();
+            m_target_name = preset.name;
+            m_target_shrink = preset.config.opt_serialize("filament_shrink");
+            m_suggested = result.xy_percent;
+            wxString message = wxString::Format(_L("X: %.4f%%\nY: %.4f%%\nCombined Shrinkage (XY): %.4f%%\nTarget filament: %s\n"),
+                result.x_percent, result.y_percent, result.xy_percent, wxString::FromUTF8(m_target_name.c_str()));
+            if (std::abs(result.x_percent - result.y_percent) > result.axis_difference_bound) {
+                message += _L("X and Y differ beyond the entered caliper accuracy bound. Recheck measurements, skew, motion and warping before using uniform shrinkage compensation.");
+            } else if (result.x_percent > baseline || result.y_percent > baseline) {
+                message += _L("The print is oversized. Check measurements, flow and printer motion before treating this as material shrinkage.");
+            } else if (result.xy_percent < baseline * 0.95) {
+                message += _L("Apparent shrinkage exceeds 5%. Check the model size, orientation, measurements and printer motion before applying a correction.");
+            } else {
+                message += _L("Apply changes only the selected filament's XY shrinkage, across all its nozzle variants. Save the filament preset and print again to verify.");
+                m_apply->Enable();
+            }
+            set_result(message);
+        } catch (const std::invalid_argument&) {
+            set_result(_L("Enter positive, finite paired readings on both axes, a test percentage from 50 to 150, and positive caliper accuracy. The calculated percentage must also be from 50 to 150."));
+        }
+    }
+
+    void apply_result()
+    {
+        auto* tab = wxGetApp().get_tab(Preset::TYPE_FILAMENT);
+        auto* plater = wxGetApp().plater();
+        if (!tab || !plater || !wxGetApp().preset_bundle)
+            return;
+        const auto& preset = wxGetApp().preset_bundle->filaments.get_edited_preset();
+        // A preset switch or another edit must never redirect a pending result.
+        if (preset.name != m_target_name || preset.config.opt_serialize("filament_shrink") != m_target_shrink) {
+            m_apply->Disable();
+            set_result(_L("The selected filament or its shrinkage changed. Calculate again before applying."));
+            return;
+        }
+        DynamicPrintConfig updated = preset.config;
+        auto* shrink = updated.option<ConfigOptionPercents>("filament_shrink");
+        if (!shrink || shrink->values.empty())
+            return;
+        for (double& value : shrink->values)
+            value = m_suggested;
+        tab->load_config(updated);
+        plater->on_config_change(wxGetApp().preset_bundle->full_config());
+        m_apply->Disable();
+        set_result(wxString::Format(_L("Applied Shrinkage (XY): %.4f%% to %s. Save your filament preset to keep this value."),
+            m_suggested, wxString::FromUTF8(m_target_name.c_str())));
+    }
 };
 
 wxString get_calibration_type_name(CalibMode cali_mode)
@@ -654,6 +876,8 @@ void CalibrationPanel::init_tabpanel() {
 
     m_contour_panel = new ContourCompensationPanel(m_tabpanel);
     m_tabpanel->AddPage(m_contour_panel, _L("Contour Compensation"), false);
+    m_xy_shrinkage_panel = new XYShrinkagePanel(m_tabpanel);
+    m_tabpanel->AddPage(m_xy_shrinkage_panel, _L("XY Shrinkage"), false);
 
     // ORCA use standard paddings and keep arrow icon for consistent look between sidebars
     //for (int i = 0; i < (int)CALI_MODE_COUNT; i++)
@@ -853,6 +1077,15 @@ void CalibrationPanel::msw_rescale()
     }
     if (m_contour_panel)
         static_cast<ContourCompensationPanel*>(m_contour_panel)->rescale();
+    if (m_xy_shrinkage_panel)
+        static_cast<XYShrinkagePanel*>(m_xy_shrinkage_panel)->rescale();
+}
+
+void CalibrationPanel::show_xy_shrinkage()
+{
+    const int page = m_tabpanel->FindPage(m_xy_shrinkage_panel);
+    if (page != wxNOT_FOUND)
+        m_tabpanel->SetSelection(page);
 }
 
 void CalibrationPanel::on_sys_color_changed()
@@ -863,6 +1096,10 @@ void CalibrationPanel::on_sys_color_changed()
     if (m_contour_panel) {
         wxGetApp().UpdateDarkUI(m_contour_panel);
         m_contour_panel->Refresh();
+    }
+    if (m_xy_shrinkage_panel) {
+        wxGetApp().UpdateDarkUI(m_xy_shrinkage_panel);
+        m_xy_shrinkage_panel->Refresh();
     }
 }
 

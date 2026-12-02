@@ -106,6 +106,7 @@ public:
     void set_default();
     void msw_rescale();
     void on_sys_color_changed();
+    void show_xy_shrinkage();
 protected:
     void init_tabpanel();
     void init_timer();
@@ -122,6 +123,7 @@ protected:
     SelectMObjectPopup      m_mobjectlist_popup;
     CalibrationWizard*      m_cali_panels[CALI_MODE_COUNT];
     wxWindow*               m_contour_panel{ nullptr };
+    wxWindow*               m_xy_shrinkage_panel{ nullptr };
     wxTimer*                m_refresh_timer = nullptr;
 };
 }} // namespace Slic3r::GUI
