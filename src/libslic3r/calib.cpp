@@ -659,7 +659,9 @@ CustomGCode::Info CalibPressureAdvancePattern::generate_custom_gcodes(const Dyna
 
         if (i > 0) {
             gcode << "; end pressure advance pattern for layer\n";
-            CustomGCode::Item item;
+            // Print::apply compares every metadata field, including extruder
+            // for Custom blocks. Keep unused fields deterministic as well.
+            CustomGCode::Item item{};
             item.print_z = height_first_layer() + (i - 1) * height_layer();
             item.type    = CustomGCode::Type::Custom;
             item.extra   = gcode.str();
@@ -775,7 +777,7 @@ CustomGCode::Info CalibPressureAdvancePattern::generate_custom_gcodes(const Dyna
     gcode << m_writer.set_pressure_advance(m_params.start);
     gcode << "; end pressure advance pattern for layer\n";
 
-    CustomGCode::Item item;
+    CustomGCode::Item item{};
     item.print_z = max_layer_z();
     item.type    = CustomGCode::Type::Custom;
     item.extra   = gcode.str();

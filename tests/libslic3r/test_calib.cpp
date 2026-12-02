@@ -228,3 +228,28 @@ TEST_CASE("PA pattern resets the extruder after the final layer in absolute E mo
     REQUIRE(state.max_e > 1.);
     REQUIRE_THAT(state.final_e, Catch::Matchers::WithinAbs(0., 1e-9));
 }
+
+TEST_CASE("PA pattern custom G-code metadata stays stable between slicing updates", "[Calib][PAPattern][Regression]")
+{
+    auto config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({{"line_width", "0.45"}, {"initial_layer_line_width", "0.45"}});
+    Model model;
+    auto* object = model.add_object("PA handle", "", make_cube(20., 20., 20.));
+    object->add_instance();
+    Calib_Params params;
+    params.mode = CalibMode::Calib_PA_Pattern;
+    params.start = 0.;
+    params.end = 0.08;
+    params.step = 0.002;
+    CalibPressureAdvancePattern pattern(params, config, false, *object, Vec3d::Zero());
+    const auto first = pattern.generate_custom_gcodes(config, false, *object, Vec3d::Zero());
+    REQUIRE_FALSE(first.gcodes.empty());
+    for (const auto& item : first.gcodes) {
+        // Custom blocks do not target a filament. Item equality still compares
+        // this field when Print::apply checks whether export must be invalidated.
+        CHECK(item.extruder == 0);
+        CHECK(item.type == CustomGCode::Custom);
+    }
+    const auto second = pattern.generate_custom_gcodes(config, false, *object, Vec3d::Zero());
+    CHECK(first == second);
+}
