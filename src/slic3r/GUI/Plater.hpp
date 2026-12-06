@@ -193,6 +193,8 @@ public:
     void delete_filament(size_t filament_id = size_t(-1), int replace_filament_id = -1);  // 0 base, -1 means default
     void change_filament(size_t from_id, size_t to_id);  // 0 base
     void edit_filament();
+    // Loads a filament's preset into the filament tab without showing it, so that edits go to it. 0 based.
+    bool load_filament_in_tab(size_t filament_id);
     void add_custom_filament(wxColour new_col, const std::string& preset_name = std::string(), bool skip_preset_validation = false);
     bool is_new_project_in_gcode3mf();
     // BBS
@@ -366,7 +368,8 @@ public:
     void calib_pa(const Calib_Params& params);
     //ORCA: Add pattern parameter to calib_flowrate
     void calib_flowrate(bool is_linear, int pass, InfillPattern pattern = ipArchimedeanChords,
-                        double ellis_start = 1.00, double ellis_end = 0.90, double ellis_step = 0.02);
+                        double ellis_start = 1.00, double ellis_end = 0.90, double ellis_step = 0.02,
+                        int filament_id = 0, int extruder_id = 0);
     void calib_contour_compensation();
     void calib_temp(const Calib_Params& params);
     void calib_max_vol_speed(const Calib_Params& params);
@@ -1034,6 +1037,8 @@ private:
 
     void _calib_pa_pattern(const Calib_Params& params);
     void _calib_pa_pattern_gen_gcode();
+    bool _calib_select_filament(int filament_id);
+    void _calib_assign_filament(int filament_id);
     void _calib_pa_tower(const Calib_Params& params);
     void _calib_pa_select_added_objects();
 

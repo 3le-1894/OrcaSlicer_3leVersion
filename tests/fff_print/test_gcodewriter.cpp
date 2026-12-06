@@ -12,6 +12,7 @@
 #include "libslic3r/Model.hpp"
 #include "libslic3r/Print.hpp"
 #include "libslic3r/ModelArrange.hpp"
+#include "libslic3r/calib.hpp"
 
 #include <boost/filesystem.hpp>
 
@@ -1201,4 +1202,94 @@ TEST_CASE("The shared variant lookup retains its legacy column-zero fallback", "
     REQUIRE(selected < int(owners.size()));
     CHECK(selected == 0);
     CHECK(owners[selected] == 1);
+}
+
+namespace {
+
+std::vector<double> pa_line_feeds(const DynamicPrintConfig& config, int filament_id, int extruder_id)
+{
+    FullPrintConfig full_config;
+    full_config.apply(config);
+    GCode generator;
+    generator.apply_print_config(full_config);
+    generator.writer().set_extruders({0, 1});
+    generator.writer().toolchange(filament_id, extruder_id);
+    CalibPressureAdvanceLine lines(&generator, filament_id, extruder_id);
+    lines.draw_numbers() = true;
+    const std::string gcode = lines.generate_test(0., 0.02, 3);
+    // Include the principal test strokes, the numbering base and the digits.
+    REQUIRE_THAT(gcode, Catch::Matchers::ContainsSubstring("Bottom surface"));
+    REQUIRE_THAT(gcode, Catch::Matchers::ContainsSubstring("Top surface"));
+    std::vector<double> feeds;
+    std::istringstream input(gcode);
+    std::string line;
+    while (std::getline(input, line)) {
+        std::istringstream words(line);
+        std::string op, word;
+        words >> op;
+        if (op != "G1")
+            continue;
+        bool xy = false;
+        double e = 0.;
+        while (words >> word && word.front() != ';') {
+            if (word.front() == 'X' || word.front() == 'Y')
+                xy = true;
+            if (word.front() == 'E')
+                e = std::stod(word.substr(1));
+        }
+        if (xy && e > 0.)
+            feeds.push_back(e);
+    }
+    return feeds;
+}
+
+} // namespace
+
+TEST_CASE("PA line strokes base and digits use the selected filament diameter and flow", "[GCodeWriter][Calib][PALine][Regression]")
+{
+    const double selected_diameter = GENERATE(1.75, 2.85);
+    const double selected_flow = GENERATE(1., 0.8);
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({
+        {"use_relative_e_distances", "1"},
+        {"nozzle_diameter", "0.4,0.4"},
+        {"filament_diameter", "1.75," + std::to_string(selected_diameter)},
+        {"filament_flow_ratio", "1," + std::to_string(selected_flow)},
+        {"filament_map", "1,2"},
+        {"initial_layer_print_height", "0.2"},
+        {"retraction_length", "0,0"},
+    });
+    const auto first = pa_line_feeds(config, 0, 0);
+    const auto selected = pa_line_feeds(config, 1, 1);
+    REQUIRE(first.size() > 20);
+    REQUIRE(selected.size() == first.size());
+    const double ratio = selected_flow * 1.75 * 1.75 / (selected_diameter * selected_diameter);
+    for (size_t i = 0; i < first.size(); ++i) {
+        CAPTURE(i, selected_diameter, selected_flow);
+        CHECK_THAT(selected[i], Catch::Matchers::WithinAbs(first[i] * ratio, 0.00002));
+    }
+}
+
+TEST_CASE("PA line applies the object print multiplier to every generated extrusion", "[GCodeWriter][Calib][PALine][Regression]")
+{
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({
+        {"use_relative_e_distances", "1"},
+        {"nozzle_diameter", "0.4,0.4"},
+        {"filament_diameter", "1.75,2.85"},
+        {"filament_flow_ratio", "1,0.8"},
+        {"filament_map", "1,2"},
+        {"initial_layer_print_height", "0.2"},
+        {"retraction_length", "0,0"},
+        {"print_flow_ratio", "1"},
+    });
+    const auto baseline = pa_line_feeds(config, 1, 1);
+    config.set("print_flow_ratio", 0.7);
+    const auto scaled = pa_line_feeds(config, 1, 1);
+    REQUIRE(baseline.size() > 20);
+    REQUIRE(scaled.size() == baseline.size());
+    for (size_t i = 0; i < baseline.size(); ++i) {
+        CAPTURE(i);
+        CHECK_THAT(scaled[i], Catch::Matchers::WithinAbs(baseline[i] * 0.7, 0.00002));
+    }
 }

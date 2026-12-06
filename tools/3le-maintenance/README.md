@@ -1,3 +1,15 @@
+# Current maintenance source update — December 6, 2026
+
+The three adapted upstream ports, calibration review fixes and two-decimal final XY shrinkage result are integrated as the next staged commit on `maintenance/calculator-startup-integration`, starting from `4352de8e0064bebaab14b45adcf9fd4858eb906b`. The source matches the already installed and tested isolated candidate. Source integration changes no installed runtime, profiles, calculator wheels, companion service or deployed updater.
+
+`policy.json` retains the clean committed-descendant, branch/root, dependency and tool gates and refreshes accepted identities for all 17 changed source/test files. The ancestry base remains unchanged. The source gate must reject the staged/uncommitted state; its positive real committed-source check follows commit creation. No dirty-state bypass is added.
+
+Validation evidence for this revision: 26 passing native cases in the exact isolated source; temperature calibration generated/sliced with conflicting project/plate mappings; XY native GUI calculation/apply round-up/down and saved-value checks; owner screenshots confirm both normal calculators connect and show current slice data after backed-up installation. Platform and generator coverage remains limited as recorded in the focused reviews. This source integration reuses those exact native source hashes; it does not claim a second native build from the maintained path.
+
+The historical preparation notes below describe earlier stages. Their pending/deployed-path wording is retained as history. Current source integration and a prepared commit do not themselves perform another build/deploy or source push.
+
+---
+
 # 3le maintenance integration candidate
 
 Prepared 2026-11-18. Uncommitted source preparation only. Installed runtime, updater and desktop entry are unchanged. Do not install or invoke build/deploy from this candidate until independent review, commit approval and a separately approved owner-run build/activation phase.

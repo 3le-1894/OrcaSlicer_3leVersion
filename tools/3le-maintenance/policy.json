@@ -63,12 +63,27 @@
     "tools/3le-maintenance/dependency-hashes.json",
     "tools/3le-maintenance/run_contract.py",
     "tools/3le-maintenance/tests/test_run_contract.py",
-    "tools/3le-maintenance/tests/test_packaging.sh"
+    "tools/3le-maintenance/tests/test_packaging.sh",
+    "src/libslic3r/GCode.cpp",
+    "src/libslic3r/GCode/ToolOrdering.cpp",
+    "src/libslic3r/PrintApply.cpp",
+    "src/libslic3r/PrintConfig.hpp",
+    "src/libslic3r/calib.cpp",
+    "src/libslic3r/calib.hpp",
+    "src/slic3r/GUI/CalibrationPanel.cpp",
+    "src/slic3r/GUI/PresetComboBoxes.cpp",
+    "src/slic3r/GUI/PresetComboBoxes.hpp",
+    "src/slic3r/GUI/calib_dlg.cpp",
+    "src/slic3r/GUI/calib_dlg.hpp",
+    "tests/fff_print/test_gcodewriter.cpp",
+    "tests/fff_print/test_print.cpp",
+    "tests/libslic3r/test_calib.cpp",
+    "tests/libslic3r/test_toolordering_nozzle_group.cpp"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
-    "src/slic3r/GUI/Plater.cpp": "a5a04df2dc6a886d2ea8306a01df3981927c4c23dcff64abedb66b649f985285",
-    "src/slic3r/GUI/Plater.hpp": "40024db2bea08077d8923bb0bf6c8ceffcc801c32cefe7051ce112890bc9419c",
+    "src/slic3r/GUI/Plater.cpp": "6c92d8a9800ad484a4d8e547c078922a8fb7dc4fa1c7d6fdde1446cd94843137",
+    "src/slic3r/GUI/Plater.hpp": "293d79af687eb62a4562dbc276695523c0ce9558108f3c4b13789a0afd8cd356",
     "src/slic3r/GUI/BackgroundSlicingProcess.cpp": "365e4dac8e3a16e5c77888bc6f68bfb79843c12d83347e880c6051940631e1c0",
     "src/slic3r/GUI/BackgroundSlicingProcess.hpp": "184de150d3a7bb504a67abd98a55def1b41d9ffa26e51dcf74fd87fc60bc1638",
     "src/slic3r/GUI/Widgets/WebView.cpp": "0cf902ff3922ea8e5b75a34509a37b63e2701ca583173294e9e041a2fae8aa59",
@@ -115,12 +130,40 @@
     "tools/3le-maintenance/native-fixtures/CMakeLists.txt": "fa8fb20c1d8ab35fa88a317561fb8219d128cd03e7884932d604d9b772b298f0",
     "tools/3le-maintenance/native-fixtures/registration.cpp": "453c1efc46194b90780fbd8834720d2a51252e5c9cc389d6a6a0d422e00b7de5",
     "tools/3le-maintenance/native-fixtures/SNIPPETS.json": "accab0a4698b6923ba17d175433643d90c35b70df571915bd814ba4991957826",
-    "tools/3le-maintenance/dependency-hashes.json": "336309a82b28e814690ca477cf1cb408e6b8258b699f6c8bdbacb339ea013407"
+    "tools/3le-maintenance/dependency-hashes.json": "336309a82b28e814690ca477cf1cb408e6b8258b699f6c8bdbacb339ea013407",
+    "src/libslic3r/GCode.cpp": "eb2b9a55a7fb9518cb834dd197d486c04c4efe1b576580e29195b74938f7cc74",
+    "src/libslic3r/GCode/ToolOrdering.cpp": "46d23fceda0c4775c56e26c9de36ea8ee11af548c70a01816b365f82cf4aebc0",
+    "src/libslic3r/PrintApply.cpp": "e4723455353804cc718522c3fdb1ac71b24ac6773ca437b57a66d3a3cbc37cf4",
+    "src/libslic3r/PrintConfig.hpp": "a615bd95ced64cee38554793533c9168ef523f0062ea9cfe17fedd4df98e6bfc",
+    "src/libslic3r/calib.cpp": "fcb8366e9cef527f30a99d2ec945ed500e7cf801fbed5d2914e5402978f8c2f1",
+    "src/libslic3r/calib.hpp": "201033855733a033b464eddeb178c002ba1260c8e7c5ddd1d33447756965ac77",
+    "src/slic3r/GUI/CalibrationPanel.cpp": "c8f03b9565df9e8e525418d7e5d86dcda3602f66b6dc85ae89b95927c889e9f9",
+    "src/slic3r/GUI/PresetComboBoxes.cpp": "821957eced614a7d6868fd1cd1e5d1acc1c4b7a902c81f6e63a759ae06f6d368",
+    "src/slic3r/GUI/PresetComboBoxes.hpp": "dadfbcede86678afbec3ee7d56cf105ac117450795faf84162af49cd125fb055",
+    "src/slic3r/GUI/calib_dlg.cpp": "175eb4b6a37d0a036534447623e0bf885075206f48ad8fcca55addfa334a4de1",
+    "src/slic3r/GUI/calib_dlg.hpp": "2b4dfeccac8d350c455afcd0f47dc2c68c895dd19089c6359ad15ddd5859723e",
+    "tests/fff_print/test_gcodewriter.cpp": "29a7709677f28410be9c295fb0518bee6990596f412aaccc6f3047b3623093e3",
+    "tests/fff_print/test_print.cpp": "4dc2e0afee8699e0478757b4d2a4a0b09c356e11e6da94737e8a000b3c3a8d3d",
+    "tests/libslic3r/test_calib.cpp": "e3e5b68f94c2b5d4f45ff5d8e5e6319d46261e456f107639cbfaf565abcb8cb1",
+    "tests/libslic3r/test_toolordering_nozzle_group.cpp": "bb1025bd1774cf301cf0f2995534a0ab6b7acb41460823d9b84dd2f4232d31c2"
   },
   "external_tools": {
     "uv": {
       "path": "/home/elemental/Documents/Codex/2026-10-21/you-are-orca-the-user-s/outputs/SHOP-CALC-CONNECT-001-R3-BUILD/tools/uv",
       "sha256": "2856d1bf7e5bcfba7df20ae6f939340ae1f8022d2d103cada1a6da597df86e32"
     }
-  }
+  },
+  "feature_updates": [
+    {
+      "id": "ORCA-FIRST-THREE-PORTS-R1",
+      "base_commit": "4352de8e0064bebaab14b45adcf9fd4858eb906b",
+      "patch_sha256": "582674e4be29acc408571d8023dd50cfc06aa87cc9258518fc1d940eb0dfc58e",
+      "upstream_commits": {
+        "18154": "4d714aa0431abb1fd10c33a6141b6120840fb72e",
+        "17815": "bf86aeae792f2e844c98df8e37a3362a0956dcd1",
+        "17621": "745207d3e322de770f953ab510771c282fcb0ff1"
+      },
+      "scope": "X2D support-only grouping; per-plate sliced3MF filament metadata; calibration filament/tool selection and review fixes; final XY percentage rounded to two decimals"
+    }
+  ]
 }

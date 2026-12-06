@@ -1562,6 +1562,14 @@ Print::ApplyStatus Print::apply(const Model &model, DynamicPrintConfig new_full_
     // Grab the lock for the Print / PrintObject milestones.
 	std::scoped_lock<std::mutex> lock(this->state_mutex());
 
+    // The switcher flag is stored in the full project config and changes automatic grouping.
+    if (std::find(full_config_diff.begin(), full_config_diff.end(), "has_filament_switcher") != full_config_diff.end()) {
+        const bool tower_invalidated = this->invalidate_step(psWipeTower);
+        const bool brim_invalidated = this->invalidate_step(psSkirtBrim);
+        if (tower_invalidated || brim_invalidated)
+            update_apply_status(true);
+    }
+
     // The following call may stop the background processing.
     if (! print_diff.empty())
         update_apply_status(this->invalidate_state_by_config_options(new_full_config, print_diff));

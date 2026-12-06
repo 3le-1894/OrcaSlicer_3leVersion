@@ -504,9 +504,10 @@ private:
             const auto& preset = wxGetApp().preset_bundle->filaments.get_edited_preset();
             m_target_name = preset.name;
             m_target_shrink = preset.config.opt_serialize("filament_shrink");
-            m_suggested = result.xy_percent;
-            wxString message = wxString::Format(_L("X: %.4f%%\nY: %.4f%%\nCombined Shrinkage (XY): %.4f%%\nTarget filament: %s\n"),
-                result.x_percent, result.y_percent, result.xy_percent, wxString::FromUTF8(m_target_name.c_str()));
+            // Apply the same two-decimal percentage that is shown in the result.
+            m_suggested = std::round(result.xy_percent * 100.) / 100.;
+            wxString message = wxString::Format(_L("X: %.2f%%\nY: %.2f%%\nCombined Shrinkage (XY): %.2f%%\nTarget filament: %s\n"),
+                result.x_percent, result.y_percent, m_suggested, wxString::FromUTF8(m_target_name.c_str()));
             if (std::abs(result.x_percent - result.y_percent) > result.axis_difference_bound) {
                 message += _L("X and Y differ beyond the entered caliper accuracy bound. Recheck measurements, skew, motion and warping before using uniform shrinkage compensation.");
             } else if (result.x_percent > baseline || result.y_percent > baseline) {
@@ -545,7 +546,7 @@ private:
         tab->load_config(updated);
         plater->on_config_change(wxGetApp().preset_bundle->full_config());
         m_apply->Disable();
-        set_result(wxString::Format(_L("Applied Shrinkage (XY): %.4f%% to %s. Save your filament preset to keep this value."),
+        set_result(wxString::Format(_L("Applied Shrinkage (XY): %.2f%% to %s. Save your filament preset to keep this value."),
             m_suggested, wxString::FromUTF8(m_target_name.c_str())));
     }
 };

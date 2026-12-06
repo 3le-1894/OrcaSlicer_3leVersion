@@ -997,7 +997,7 @@ void PlaterPresetComboBox::update_badge_according_flag() {
     ShowBadge(ok);
 }
 
-bool PlaterPresetComboBox::switch_to_tab()
+bool PlaterPresetComboBox::switch_to_tab(bool show_tab)
 {
     Tab* tab = wxGetApp().get_tab(m_type);
     if (!tab)
@@ -1016,7 +1016,11 @@ bool PlaterPresetComboBox::switch_to_tab()
                 return false;
             }
         }
+        // Bind this slot even when its preset is already open with unsaved edits.
+        tab->get_combo_box()->set_filament_idx(m_filament_idx);
     }
+    if (!show_tab)
+        return true;
 
     /*
     if (int page_id = wxGetApp().tab_panel()->FindPage(tab); page_id != wxNOT_FOUND)

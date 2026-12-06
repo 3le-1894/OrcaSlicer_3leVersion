@@ -674,3 +674,20 @@ TEST_CASE("The build height check handles a single layer above the print volume"
     REQUIRE(layers.size() == 2);
     CHECK(print.validate().string.find("maximum build volume height") != std::string::npos);
 }
+
+TEST_CASE("A changed filament switcher state invalidates grouping", "[Print][MultiNozzle][Regression]")
+{
+    DynamicPrintConfig config = Slic3r::Test::multifilament_config(2);
+    config.set_key_value("has_filament_switcher", new ConfigOptionBool(false));
+    Print print;
+    Model model;
+    Slic3r::Test::init_print({Slic3r::Test::cube(20)}, print, model, config);
+    print.process();
+    REQUIRE(print.is_step_done(psWipeTower));
+    REQUIRE(print.is_step_done(psSkirtBrim));
+
+    config.set_key_value("has_filament_switcher", new ConfigOptionBool(true));
+    CHECK(print.apply(model, config) == PrintBase::APPLY_STATUS_INVALIDATED);
+    CHECK_FALSE(print.is_step_done(psWipeTower));
+    CHECK_FALSE(print.is_step_done(psSkirtBrim));
+}
