@@ -78,7 +78,12 @@
     "tests/fff_print/test_gcodewriter.cpp",
     "tests/fff_print/test_print.cpp",
     "tests/libslic3r/test_calib.cpp",
-    "tests/libslic3r/test_toolordering_nozzle_group.cpp"
+    "tests/libslic3r/test_toolordering_nozzle_group.cpp",
+    "src/libslic3r/GCode/GCodeProcessor.cpp",
+    "src/libslic3r/GCode/GCodeProcessor.hpp",
+    "src/slic3r/plugin/PythonInterpreter.cpp",
+    "tests/fff_print/test_gcode_timing.cpp",
+    "tests/slic3rutils/test_plugin_lifecycle.cpp"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
@@ -145,7 +150,12 @@
     "tests/fff_print/test_gcodewriter.cpp": "29a7709677f28410be9c295fb0518bee6990596f412aaccc6f3047b3623093e3",
     "tests/fff_print/test_print.cpp": "4dc2e0afee8699e0478757b4d2a4a0b09c356e11e6da94737e8a000b3c3a8d3d",
     "tests/libslic3r/test_calib.cpp": "e3e5b68f94c2b5d4f45ff5d8e5e6319d46261e456f107639cbfaf565abcb8cb1",
-    "tests/libslic3r/test_toolordering_nozzle_group.cpp": "bb1025bd1774cf301cf0f2995534a0ab6b7acb41460823d9b84dd2f4232d31c2"
+    "tests/libslic3r/test_toolordering_nozzle_group.cpp": "bb1025bd1774cf301cf0f2995534a0ab6b7acb41460823d9b84dd2f4232d31c2",
+    "src/libslic3r/GCode/GCodeProcessor.cpp": "aaf4eb5434a3db84a50f77819a5e2dbd9323648695c625ac661734a1ac0d2ec8",
+    "src/libslic3r/GCode/GCodeProcessor.hpp": "e71001a62ca08037f9547ca7a2f0220d91e725ac532ee1a3f098029f65253cf6",
+    "src/slic3r/plugin/PythonInterpreter.cpp": "1dc94d0026a429eac4a4061db6f2caa44da18bffbcb8ae58d72b66b9bf44288c",
+    "tests/fff_print/test_gcode_timing.cpp": "9b12b80f1a060ad540e0dc7862da6726837c568cd06e4b243a23c73620a2ad32",
+    "tests/slic3rutils/test_plugin_lifecycle.cpp": "27804e0ded9c2cca843f470e00e61a292d28ae32e6a490dbc31279de09079662"
   },
   "external_tools": {
     "uv": {
@@ -164,6 +174,16 @@
         "17621": "745207d3e322de770f953ab510771c282fcb0ff1"
       },
       "scope": "X2D support-only grouping; per-plate sliced3MF filament metadata; calibration filament/tool selection and review fixes; final XY percentage rounded to two decimals"
+    },
+    {
+      "id": "ORCA-CORRECTNESS-BATCH2-R1",
+      "base_commit": "6d8db34c57a02c4e1aa1fa4b0cf6ba737012cab8",
+      "patch_sha256": "01b9e4b07939aca987fbe06fd95633837e9f0d2e0ce8ffbb2400a71cdfd4f517",
+      "upstream_commits": {
+        "17591": "bb22a2416ff17f3311c1e90ee9675bfd41126e95",
+        "18091": "b91017a63a03ffad7824956281992a58726f6dfa"
+      },
+      "scope": "Bambu smooth arc time estimation with radius limit; preserve original Python file/package import exceptions and tracebacks; focused timing and import regressions"
     }
   ]
 }

@@ -1139,6 +1139,16 @@ class Print;
         unsigned int m_line_id;
         unsigned int m_last_line_id;
         float m_feedrate; // mm/s
+        // Bambu firmware plans a G2/G3 as a smooth path, not jerk-limited chords.
+        struct SmoothArc
+        {
+            float radius;
+            Vec3f start_tangent;
+            Vec3f end_tangent;
+            bool first_chord;
+            bool last_chord;
+        };
+        std::optional<SmoothArc> m_smooth_arc;
         float m_width; // mm
         float m_height; // mm
         float m_forced_width; // mm

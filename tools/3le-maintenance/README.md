@@ -1,4 +1,16 @@
-# Current maintenance source update — December 6, 2026
+# Current maintenance source update — correctness batch 2, December 6, 2026
+
+The reviewed Bambu smooth-arc timing and Python import-diagnostics ports are integrated for commit preparation on `maintenance/calculator-startup-integration`, starting at `6d8db34c57a02c4e1aa1fa4b0cf6ba737012cab8`. The five source/test files match the isolated tested candidate byte-for-byte: patch SHA256 `01b9e4b07939aca987fbe06fd95633837e9f0d2e0ce8ffbb2400a71cdfd4f517`. Upstream merge commits are `bb22a2416ff17f3311c1e90ee9675bfd41126e95` (#17591) and `b91017a63a03ffad7824956281992a58726f6dfa` (#18091).
+
+Focused independent source/native review approved this exact candidate with no must-fix findings. The fresh isolated Release build and 26 targeted native cases pass with zero skips; separate disposable GUI checks show the original synthetic import RuntimeError/traceback and matching 1m46s CW/CCW planar arc previews. These checks are Linux-only and do not claim physical timing accuracy or exhaustive helical, malformed, full-circle, restrictive-limit, junction-deviation or concurrent-plugin qualification.
+
+`policy.json` adds the five reviewed identities and provenance while preserving all prior pins, clean committed-descendant/root/branch guards, dependency/tool identities and ancestry base. The real source gate must reject staged/uncommitted changes; a positive committed-state check follows commit creation. This integration reuses exact tested source identities and does not claim a second native build from the maintained path or relocate a native cache.
+
+The installed runtime remains the accepted first batch. This source preparation changes no deployed updater, calculator wheel, normal profile, companion service or printer. Commit creation/push and backed-up installation remain separate stages. Earlier preparation notes below are historical and do not supersede this state.
+
+---
+
+# Prior maintenance source update — December 6, 2026
 
 The three adapted upstream ports, calibration review fixes and two-decimal final XY shrinkage result are integrated as the next staged commit on `maintenance/calculator-startup-integration`, starting from `4352de8e0064bebaab14b45adcf9fd4858eb906b`. The source matches the already installed and tested isolated candidate. Source integration changes no installed runtime, profiles, calculator wheels, companion service or deployed updater.
 
