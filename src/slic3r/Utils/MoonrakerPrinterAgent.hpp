@@ -14,6 +14,9 @@
 
 namespace Slic3r {
 
+class AppConfig;
+class PresetBundle;
+
 class MoonrakerPrinterAgent : public IPrinterAgent
 {
 public:
@@ -104,6 +107,7 @@ protected:
 
     // Methods that derived classes may need to override or access
     virtual bool init_device_info(std::string dev_id, std::string dev_ip, std::string username, std::string password, bool use_ssl);
+    void init_device_model(const std::string& dev_id, const AppConfig* app_config, PresetBundle& preset_bundle);
     virtual bool fetch_device_info(const std::string& base_url, const std::string& api_key, MoonrakerDeviceInfo& info, std::string& error) const;
 
     // State access for derived classes

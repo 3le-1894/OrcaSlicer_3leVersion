@@ -1,5 +1,6 @@
 #include "MoonrakerPrinterAgent.hpp"
 #include "Http.hpp"
+#include "libslic3r/AppConfig.hpp"
 #include "libslic3r/Preset.hpp"
 #include "libslic3r/PresetBundle.hpp"
 #include "slic3r/GUI/GUI_App.hpp"
@@ -1076,19 +1077,43 @@ bool MoonrakerPrinterAgent::init_device_info(std::string dev_id, std::string dev
         return false;
     }
 
-    auto&       preset      = preset_bundle->printers.get_edited_preset();
-    const auto& printer_cfg = preset.config;
-    device_info.dev_ip      = dev_ip;
+    device_info.dev_ip     = dev_ip;
 
     device_info.api_key    = password;
-    device_info.model_name = printer_cfg.opt_string("printer_model");
-    device_info.model_id   = preset.get_printer_type(preset_bundle);
     device_info.base_url   = use_ssl ? "https://" + dev_ip : "http://" + dev_ip;
     device_info.dev_id     = dev_id;
     device_info.version    = "";
     device_info.dev_name   = device_info.dev_id;
 
+    init_device_model(dev_id, GUI::wxGetApp().app_config, *preset_bundle);
     return true;
+}
+
+void MoonrakerPrinterAgent::init_device_model(const std::string& dev_id, const AppConfig* app_config, PresetBundle& preset_bundle)
+{
+    auto& preset = preset_bundle.printers.get_edited_preset();
+    device_info.model_name = preset.config.opt_string("printer_model");
+    device_info.model_id   = preset.get_printer_type(&preset_bundle);
+
+    // A saved connection must not inherit an unrelated edited preset's identity.
+    if (!app_config)
+        return;
+    const auto& machines = app_config->get_local_machines();
+    const auto saved = machines.find(dev_id);
+    if (saved == machines.end() || saved->second.printer_agent_id != get_agent_info().id)
+        return;
+
+    const auto& printer_type = saved->second.printer_type;
+    device_info.model_id   = printer_type;
+    device_info.model_name = printer_type;
+    for (const auto& vendor : preset_bundle.vendors)
+        for (const auto& model : vendor.second.models)
+            if (!printer_type.empty() && (model.model_id == printer_type || model.name == printer_type)) {
+                device_info.model_name = model.name;
+                if (!model.model_id.empty())
+                    device_info.model_id = model.model_id;
+                return;
+            }
 }
 
 bool MoonrakerPrinterAgent::fetch_device_info(const std::string&   base_url,

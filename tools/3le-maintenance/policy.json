@@ -83,7 +83,11 @@
     "src/libslic3r/GCode/GCodeProcessor.hpp",
     "src/slic3r/plugin/PythonInterpreter.cpp",
     "tests/fff_print/test_gcode_timing.cpp",
-    "tests/slic3rutils/test_plugin_lifecycle.cpp"
+    "tests/slic3rutils/test_plugin_lifecycle.cpp",
+    "src/slic3r/Utils/MoonrakerPrinterAgent.cpp",
+    "src/slic3r/Utils/MoonrakerPrinterAgent.hpp",
+    "tests/slic3rutils/CMakeLists.txt",
+    "tests/slic3rutils/test_printer_identity.cpp"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
@@ -155,7 +159,11 @@
     "src/libslic3r/GCode/GCodeProcessor.hpp": "e71001a62ca08037f9547ca7a2f0220d91e725ac532ee1a3f098029f65253cf6",
     "src/slic3r/plugin/PythonInterpreter.cpp": "1dc94d0026a429eac4a4061db6f2caa44da18bffbcb8ae58d72b66b9bf44288c",
     "tests/fff_print/test_gcode_timing.cpp": "9b12b80f1a060ad540e0dc7862da6726837c568cd06e4b243a23c73620a2ad32",
-    "tests/slic3rutils/test_plugin_lifecycle.cpp": "27804e0ded9c2cca843f470e00e61a292d28ae32e6a490dbc31279de09079662"
+    "tests/slic3rutils/test_plugin_lifecycle.cpp": "27804e0ded9c2cca843f470e00e61a292d28ae32e6a490dbc31279de09079662",
+    "src/slic3r/Utils/MoonrakerPrinterAgent.cpp": "8b7e9e9150567440b28e1b55c6728ebf1b4fad1f983e25b30be56c325ab2d73c",
+    "src/slic3r/Utils/MoonrakerPrinterAgent.hpp": "b09687d4cf116f7631992bd80726603a500c8c221ef7a204a17496ddd100fc3a",
+    "tests/slic3rutils/CMakeLists.txt": "3788ef9014d3534d1cc53015379234e8c80ef44803e7db7564dab86592ab406b",
+    "tests/slic3rutils/test_printer_identity.cpp": "b4272e5b11be9be62ace10150af789286ec0445441ed71f4497bd390c7b7df72"
   },
   "external_tools": {
     "uv": {
@@ -193,6 +201,17 @@
       "review_json_sha256": "c1c1a14fe8e5cfd5dadeeb651a445beb6bfe4ebfaff0b91b5a342b9053f2adaa",
       "scope": "Attach plugin-page handlers/scripts before explicit bootstrap navigation; filter initial/unrelated navigation events; actual-constructor readiness regression fixture",
       "qualification": "Two native fixture programs; one production object compile and relink with unchanged matching base inputs; three warm-profile Linux startups and automatic synthetic slice update. Not a full fresh build or fresh-profile/platform qualification."
+    },
+    {
+      "id": "ORCA-MOONRAKER-IDENTITY-FIX-R1",
+      "base_commit": "67da98701759ea6e572dee63c76c990aabb36caa",
+      "upstream_commit": "f11840579d474fb5d91eb7569a08459fbdcb67b5",
+      "patch_sha256": "e7a9083c52e71c1ff5a709570f6d171b8a3a9b1ea6584bc33d18b085f4aa8d43",
+      "review_md_sha256": "7261cd839bb54322065aa1eb5e6013ba3f0e43ebd781b4ded0d179b0ad6b3374",
+      "review_json_sha256": "98593ee5a1d831c79d6e1c79413defe5ebb04590aec2eb1c878950163acf83ab",
+      "scope": "Resolve same-agent saved Moonraker identity before edited preset fallback; preserve unknown model values and existing connection/config behavior. Startup migration18132 absent and excluded.",
+      "qualification": "Four focused Catch2 cases/179 reported assertions pass; old preset-only behavior yields13 expected model-only failures. Targeted object compilation/relink, not full fresh build. Separate disposable Linux saved identity/restart/mismatched and matching filament sync checks pass.",
+      "gui_results_sha256": "6132b4e0ed1ef2e342eaac679b4aa50baf9159d59c4827cca5a92907f358249b"
     }
   ]
 }

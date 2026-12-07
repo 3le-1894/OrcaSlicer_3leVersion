@@ -1,4 +1,16 @@
-# Current maintenance source update — calculator startup, December 6, 2026
+# Current maintenance source update — Moonraker saved identity, December 6, 2026
+
+The independently reviewed Moonraker saved-identity fix is integrated for commit preparation on `maintenance/calculator-startup-integration`, starting at `67da98701759ea6e572dee63c76c990aabb36caa`. The four source/test files match the isolated tested candidate byte-for-byte: patch SHA256 `e7a9083c52e71c1ff5a709570f6d171b8a3a9b1ea6584bc33d18b085f4aa8d43`, adapted from upstream [#17969](https://github.com/OrcaSlicer/OrcaSlicer/pull/17969), commit `f11840579d474fb5d91eb7569a08459fbdcb67b5`. A matching saved device/agent supplies model identity; absent or other-agent records retain the edited-preset fallback. Connection signatures, URL/TLS/credentials, threads and saved data schema stay intact. The separate startup migration patch is inapplicable to this baseline and excluded.
+
+Focused independent source/native review approved this exact candidate with zero must-fix findings. Four real Catch2 cases/179 reported assertions pass; restoring the old preset-only behavior produces13 expected model-identity failures while the fallback case remains green. Changed implementation/test/control objects were compiled with candidate headers and positive/control tests plus the application were relinked against verified matching unchanged base inputs. This is not a full fresh release build or newly exercised CMake test discovery. Separate disposable Linux GUI checks preserve identity across a mismatched preset and restart, show the expected mismatch warning, and sync simulated PLA/PETG with the matching preset. No real printer was contacted; those GUI observations are separate from independent source/native review.
+
+`policy.json` adds the four reviewed source/test identities and required tracking plus review/GUI provenance. All previous pins, root/branch/clean-commit/ancestry and dependency/tool/package guards are preserved. CMake registers the focused `[PrinterIdentity]` tests in the existing slic3rutils target. Actual source-gate success requires a clean commit; this staged preparation must be rejected. Exact-source native/GUI evidence is reused without another native build or relocated cache.
+
+The installed runtime remains the accepted calculator startup fix. This preparation changes no deployed updater, calculator wheel, normal profile, companion service or printer. Commit creation/push and backed-up installation are separate stages. Historical notes below retain earlier states and do not supersede this update.
+
+---
+
+# Prior maintenance source update — calculator startup, December 6, 2026
 
 The independently reviewed calculator startup fix is integrated for commit preparation on `maintenance/calculator-startup-integration`, starting at `7e31480bb520a7c5f0f9246dd2f4a9d81a42e7fa`. The production change and two fixture files match the isolated candidate byte-for-byte: patch SHA256 `24e2ca531cd5b92c9ab25b4f4b60f10f2c67e0ff749d35ff9e6f065bbee33c8e`. Plugin-page event handlers and scripts are attached before explicit bootstrap navigation; only the intended bootstrap document releases the readiness gate. Existing registration, once-only loading and lifetime fences remain unchanged.
 
