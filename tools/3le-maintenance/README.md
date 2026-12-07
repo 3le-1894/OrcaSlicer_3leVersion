@@ -1,4 +1,20 @@
-# Current maintenance source update — Calistar 100x2, December 7, 2026
+# Current maintenance source update — sparse infill strategy, December 7, 2026
+
+The reviewed 17-file sparse-infill candidate is integrated on top of Calistar commit `9de1f8b4683341a2171d328f4e5027609da8b0e1`. Its exact patch SHA256 is `8f2ba79de8e668fe15db9f53e58cf95483797d175a1f973143c440a0aa44a2eb`, originally qualified at `d23fbe8cbb407272eeeed1378db946cf221a15b3`. All 17 integrated files retain the tested/reviewed bytes; intervening Calistar files are disjoint and preserved.
+
+The Advanced Strength > Infill selector adds Default, Crossing and Non-crossing for Grid, Triangles, Tri-hexagon, Cubic, Quarter Cubic, Adaptive Cubic and Support Cubic. Default retains this fork's old execution paths, including missing-key behavior. Explicit strategies affect only supported sparse internal infill; region grouping, object/part overrides, normal and anchoring paths, and infill-preparation invalidation follow the tested implementation. The existing contained Coincident connector and TPMS/Gyroid implementations remain unchanged. See `docs/HLSD/sparse-infill-strategy.md` for mode and smoothing behavior.
+
+Independent focused source/native review found no must-fix findings: 27 native cases / 24,123 assertions pass, both omitted-key and explicit-Default results match 84 baseline combinations each, and the ignored-selector control produces 14 expected failures. A separate full isolated infill application build compiled 417 fresh GUI consumers of the changed native layouts. Athena's disposable Linux GUI checks observed visibility/options, native project persistence, actual reslicing and automatic calculator updates. Application/GUI evidence was not independently replayed/reviewed. Tests are bounded Linux samples, not exhaustive geometry, physical clearance/strength or cross-platform qualification.
+
+The first isolated GUI launch exited SIGSEGV while a permission dialog was open, before selector checks; no backtrace establishes its cause. That startup limitation remains unresolved. Successful calculator qualification used late activation after main-frame startup. This source integration does not claim cold-start repair. Earlier Calistar saved-export/wrapper limitations also remain documented.
+
+`policy.json` refreshes two prior reviewed hashes, adds 15 other reviewed identities/required tracking, and appends review/GUI provenance. All previous pins, tracking, feature history, ancestry/root/branch/clean-commit, dependency/tool, packaging and rollback guards remain intact. Integration checks include the combined calibration-panel headers; prior exact native/GUI evidence is reused. The isolated infill binary predates Calistar, so no combined runtime/package is claimed. A later combined build must rebuild affected consumers before installation.
+
+The actual updater gate must reject this staged/uncommitted preparation; a positive real clean-commit check follows commit creation. No commit, push, installed runtime/updater change, profile/quote/service or printer action is included. Historical notes below retain earlier stage descriptions.
+
+---
+
+# Prior maintenance source update — Calistar 100x2, December 7, 2026
 
 The independently reviewed Calistar model change is integrated on `maintenance/calculator-startup-integration`, starting at `d23fbe8cbb407272eeeed1378db946cf221a15b3`. The eight source/test/resource files match the isolated tested candidate byte-for-byte: patch SHA256 `7eeaaff17cfdf10602f2e1677c491af146f5ea5b1dee179ae1767134f39d1b94`. The shared XY Shrinkage / Skew page loads the unmodified pinned upstream `calistar_100x2.stl`, shows two axis positions (100/50 mm) and one diagonal pair (100 mm), and uses the matching two-position measurement guide. The frame envelope is 108×108×4 mm; 100x2 denotes nominal width and measurement count. Existing generic mathematics, two-decimal shrinkage result/apply behavior and confirmation/preset guards remain unchanged. Legacy 120x3 assets remain inactive but available.
 

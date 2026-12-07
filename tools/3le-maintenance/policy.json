@@ -93,7 +93,22 @@
     "resources/calib/xy_shrinkage/calistar_100x2.stl",
     "resources/calib/xy_shrinkage/measurement_guide_100x2.png",
     "resources/calib/xy_shrinkage/measurement_guide_100x2.svg",
-    "src/libslic3r/XYShrinkageCalibration.hpp"
+    "src/libslic3r/XYShrinkageCalibration.hpp",
+    "docs/HLSD/sparse-infill-strategy.md",
+    "src/libslic3r/Fill/Fill.cpp",
+    "src/libslic3r/Fill/FillAdaptive.cpp",
+    "src/libslic3r/Fill/FillBase.hpp",
+    "src/libslic3r/Fill/FillRectilinear.cpp",
+    "src/libslic3r/Preset.cpp",
+    "src/libslic3r/Print.cpp",
+    "src/libslic3r/PrintConfig.cpp",
+    "src/libslic3r/PrintObject.cpp",
+    "src/slic3r/GUI/ConfigManipulation.cpp",
+    "src/slic3r/GUI/GUI_Factories.cpp",
+    "src/slic3r/GUI/Tab.cpp",
+    "tests/fff_print/test_fill.cpp",
+    "tests/libslic3r/test_3mf.cpp",
+    "tests/libslic3r/test_config.cpp"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
@@ -149,7 +164,7 @@
     "src/libslic3r/GCode.cpp": "eb2b9a55a7fb9518cb834dd197d486c04c4efe1b576580e29195b74938f7cc74",
     "src/libslic3r/GCode/ToolOrdering.cpp": "46d23fceda0c4775c56e26c9de36ea8ee11af548c70a01816b365f82cf4aebc0",
     "src/libslic3r/PrintApply.cpp": "e4723455353804cc718522c3fdb1ac71b24ac6773ca437b57a66d3a3cbc37cf4",
-    "src/libslic3r/PrintConfig.hpp": "a615bd95ced64cee38554793533c9168ef523f0062ea9cfe17fedd4df98e6bfc",
+    "src/libslic3r/PrintConfig.hpp": "7667c939d04d43739f24bfcaec748e9ec29b57180d84b580defde70d54626348",
     "src/libslic3r/calib.cpp": "fcb8366e9cef527f30a99d2ec945ed500e7cf801fbed5d2914e5402978f8c2f1",
     "src/libslic3r/calib.hpp": "201033855733a033b464eddeb178c002ba1260c8e7c5ddd1d33447756965ac77",
     "src/slic3r/GUI/CalibrationPanel.cpp": "496df97f0b558da64c92306b7d3ca6f55b8e00105c99f21b896a9f0951e80f93",
@@ -158,7 +173,7 @@
     "src/slic3r/GUI/calib_dlg.cpp": "175eb4b6a37d0a036534447623e0bf885075206f48ad8fcca55addfa334a4de1",
     "src/slic3r/GUI/calib_dlg.hpp": "2b4dfeccac8d350c455afcd0f47dc2c68c895dd19089c6359ad15ddd5859723e",
     "tests/fff_print/test_gcodewriter.cpp": "29a7709677f28410be9c295fb0518bee6990596f412aaccc6f3047b3623093e3",
-    "tests/fff_print/test_print.cpp": "4dc2e0afee8699e0478757b4d2a4a0b09c356e11e6da94737e8a000b3c3a8d3d",
+    "tests/fff_print/test_print.cpp": "19e5a8742d2ddc5bffb19af9c634d3f6943d200f7bcdd9e1a035bacc66ff7723",
     "tests/libslic3r/test_calib.cpp": "53067b18695fce77ab6ba6425794f7a25e3d8f061e135cc26a6278eb45bc5970",
     "tests/libslic3r/test_toolordering_nozzle_group.cpp": "bb1025bd1774cf301cf0f2995534a0ab6b7acb41460823d9b84dd2f4232d31c2",
     "src/libslic3r/GCode/GCodeProcessor.cpp": "aaf4eb5434a3db84a50f77819a5e2dbd9323648695c625ac661734a1ac0d2ec8",
@@ -175,7 +190,22 @@
     "resources/calib/xy_shrinkage/calistar_100x2.stl": "e4972404f0ece30c93a426ef14d3c87082507c05fb32dd12b4835c8a7a405aa5",
     "resources/calib/xy_shrinkage/measurement_guide_100x2.png": "edd2308143ebacfb853eddbcdbd8762128ca5b3a637440c3a28d28e1ea08e961",
     "resources/calib/xy_shrinkage/measurement_guide_100x2.svg": "3cd64ac6204b98a13bd0e62249435d5b65a9b8f2f30fb63680a659f455211028",
-    "src/libslic3r/XYShrinkageCalibration.hpp": "695db52308cb733caff4bd4a5df5b9f82608b7e812e763d3f19b3607d26fde6a"
+    "src/libslic3r/XYShrinkageCalibration.hpp": "695db52308cb733caff4bd4a5df5b9f82608b7e812e763d3f19b3607d26fde6a",
+    "docs/HLSD/sparse-infill-strategy.md": "4ec0c691ea81cb05c3c752b756dffd892f3cc5b6ab0757bd45a8d0635acfe9df",
+    "src/libslic3r/Fill/Fill.cpp": "da2500e5ccffde65860311b73ad2efccf1768c3119c17dc61c6def11bf9b2c89",
+    "src/libslic3r/Fill/FillAdaptive.cpp": "f20352e46c3343cccdb79ec526bf54ac05e10b966d0ea4505ca10a3d7857d545",
+    "src/libslic3r/Fill/FillBase.hpp": "2822260f2a9f037fe7798cd17d0869b3c8851557d8cb659414ed00ad7b36150e",
+    "src/libslic3r/Fill/FillRectilinear.cpp": "e25143de056a573ecc4c40aa2675605115be4473b5957e2c1e260047de1fccf0",
+    "src/libslic3r/Preset.cpp": "aa62777e84664a474dae9178b9709702cdeabddb252b9a47d0263c764f0c3c59",
+    "src/libslic3r/Print.cpp": "7552165bce7eeecee57b4f5ada02946ad0962162d78279401670f7ee686f7162",
+    "src/libslic3r/PrintConfig.cpp": "7e2c51071f38c9c583ae6ae67499f2b493f4a37c82dbd915924cf145facfc5fc",
+    "src/libslic3r/PrintObject.cpp": "aa6755109ec0e7afbfcb560fc2dfa2f02c73a6c77d2bd17d0f76c6fb8ee3f9b6",
+    "src/slic3r/GUI/ConfigManipulation.cpp": "aac0d6562f16416e600916969339e4e1300b52d77f2ed03e4895b2ae7ae3e2cb",
+    "src/slic3r/GUI/GUI_Factories.cpp": "d67ff9e0ffa730bc3b3d4e451b460e15e85876e873d53899d335e749bcacdcdd",
+    "src/slic3r/GUI/Tab.cpp": "8e26d3e2d17c694e26acb5d3ffad123d1235cc5f6890c25089f1f7510fe5e927",
+    "tests/fff_print/test_fill.cpp": "7db299453315087ee278ab8896d5dbebe94acc63d712a9fa5259b522c0e4de10",
+    "tests/libslic3r/test_3mf.cpp": "8ec02b462a5c65908a72c5623e42e3a89b087f0929deed01c3e59900100fd03c",
+    "tests/libslic3r/test_config.cpp": "32580d3fdb55b0325606cb05160ce6137775cd049809275853be247e27eb89a2"
   },
   "external_tools": {
     "uv": {
@@ -235,6 +265,17 @@
       "gui_results_sha256": "17636503c16029204938009b228487086527506ef0eb4c3821b49b725d43aa77",
       "scope": "Use the bundled Calistar 100x2 model with 100/50 mm axis rows, one 100 mm diagonal pair and matching two-position guide; preserve generic math, two-decimal shrinkage output/apply behavior and guards.",
       "qualification": "Independent focused source/evidence approval. Nine actual selected header-only calibration cases/81 assertions; stale-nominal control yields 11 expected failures. Fresh panel compile and app relink against verified matching baseline inputs, not full fresh build. Separate disposable Linux loader/diagram/form/math/command-guard observations passed. Saved-project export remains NOT QUALIFIED; app exit 0 and wrapper 143 separately retained; no independent GUI replay or physical print."
+    },
+    {
+      "id": "ORCA-SPARSE-INFILL-CANDIDATE-R1",
+      "base_commit": "d23fbe8cbb407272eeeed1378db946cf221a15b3",
+      "integration_base_commit": "9de1f8b4683341a2171d328f4e5027609da8b0e1",
+      "patch_sha256": "8f2ba79de8e668fe15db9f53e58cf95483797d175a1f973143c440a0aa44a2eb",
+      "review_md_sha256": "679de868af6f32023d97d77f86baadfc847318965361de76b0a340072032a85b",
+      "review_json_sha256": "7c271f7ffd57ae1c4b644182b31508cfd7e24355ffbd9d0ee26c2f2316d7fd83",
+      "gui_results_sha256": "fa7777522d384c4ef5e2267ca0ebb6f26a3f4be5fc8536b1798b3fc500d48585",
+      "scope": "Add explicit Crossing and Non-crossing sparse infill strategy for seven supported patterns while preserving fork Default geometry, region grouping, anchoring, containment and TPMS/Gyroid continuity.",
+      "qualification": "Independent focused source/native evidence approval:27cases/24123assertions,84 omitted-key and84 explicit-Default baseline matches,14 expected ignored-selector control failures. Separate full infill application target rebuilt417GUIobjects and focused Linux GUI selector/native3MF/slicing/calculator observations passed. Startup permission-modal SIGSEGV remains unresolved; successful calculator qualification used late activation. No physical/cross-platform/exhaustive geometry qualification or independent GUI replay. Calistar integration files are disjoint and retained; combined-header syntax checked separately. No combined native runtime build is claimed."
     }
   ]
 }

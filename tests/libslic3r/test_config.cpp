@@ -1125,3 +1125,23 @@ TEST_CASE("get_filament_type treats empty vector options as absent", "[Config][F
         REQUIRE(displayed == "Sup.PLA");
     }
 }
+
+TEST_CASE("Sparse infill strategy defaults and preset round trips preserve the selected mode", "[Config][SparseInfillStrategy]")
+{
+    const std::string strategy = GENERATE("default", "crossing", "non_crossing");
+    CAPTURE(strategy);
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    CHECK(config.option("sparse_infill_strategy")->serialize() == "default");
+    config.set_deserialize_strict({{"sparse_infill_strategy", strategy}});
+    ScopedTemporaryFile file(".ini");
+    config.save(file.string());
+    DynamicPrintConfig loaded;
+    loaded.load_from_ini(file.string(), ForwardCompatibilitySubstitutionRule::Disable);
+    CHECK(loaded.option("sparse_infill_strategy")->serialize() == strategy);
+    PrintRegionConfig region;
+    region.apply(loaded, true);
+    CHECK(region.sparse_infill_strategy.serialize() == strategy);
+    // Invalid names are rejected rather than silently changing an explicit choice.
+    CHECK_THROWS(loaded.set_deserialize_strict({{"sparse_infill_strategy", "not_a_strategy"}}));
+    CHECK(loaded.option("sparse_infill_strategy")->serialize() == strategy);
+}

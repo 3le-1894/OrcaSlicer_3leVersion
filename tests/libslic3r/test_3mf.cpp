@@ -590,3 +590,68 @@ SCENARIO("Mixed-color filament setup and painting round-trip through a .3mf", "[
         }
     }
 }
+
+TEST_CASE("Sparse infill strategy survives the native Orca project format", "[3mf][SparseInfillStrategy]")
+{
+    const std::string strategy = GENERATE("omitted", "default", "crossing", "non_crossing");
+    CAPTURE(strategy);
+    Model model;
+    ModelObject *object = model.add_object();
+    object->add_volume(make_cube(10., 10., 10.));
+    object->add_instance();
+    if (strategy != "omitted") {
+        object->config.set_key_value("sparse_infill_strategy", new ConfigOptionEnum<InfillStrategy>(InfillStrategy::Crossing));
+        object->volumes.front()->config.set_key_value("sparse_infill_strategy", new ConfigOptionEnum<InfillStrategy>(InfillStrategy::NonCrossing));
+    }
+    ScopedTemporaryDir backup("orca_sparse_strategy");
+    model.set_backup_path(backup.string());
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    if (strategy == "omitted")
+        config.erase("sparse_infill_strategy");
+    else
+        config.set_deserialize_strict({{"sparse_infill_strategy", strategy}});
+    ScopedTemporaryFile file(".3mf");
+    PlateData plate;
+    plate.plate_index = 0;
+    StoreParams params;
+    // StoreParams borrows the filename storage.
+    const std::string filename = file.string();
+    params.path = filename.c_str();
+    params.model = &model;
+    params.config = &config;
+    params.plate_data_list.push_back(&plate);
+    params.strategy = SaveStrategy::Zip64 | SaveStrategy::Silence;
+    REQUIRE(store_bbs_3mf(params));
+    Model restored;
+    ScopedTemporaryDir restore_backup("orca_sparse_strategy_restore");
+    restored.set_backup_path(restore_backup.string());
+    DynamicPrintConfig loaded;
+    ConfigSubstitutionContext ctxt{ForwardCompatibilitySubstitutionRule::Enable};
+    PlateDataPtrs plates;
+    std::vector<Preset*> presets;
+    bool is_bambu = false, is_orca = false;
+    Semver version;
+    const bool ok = load_bbs_3mf(filename.c_str(), &loaded, &ctxt, &restored, &plates, &presets,
+        &is_bambu, &is_orca, &version, nullptr, LoadStrategy::LoadModel | LoadStrategy::LoadConfig);
+    release_PlateData_list(plates);
+    REQUIRE(ok);
+    if (strategy == "omitted") {
+        CHECK_FALSE(loaded.has("sparse_infill_strategy"));
+        DynamicPrintConfig resolved = DynamicPrintConfig::full_print_config();
+        resolved.apply(loaded);
+        CHECK(resolved.option("sparse_infill_strategy")->serialize() == "default");
+        REQUIRE(restored.objects.size() == 1);
+        CHECK_FALSE(restored.objects.front()->config.has("sparse_infill_strategy"));
+        REQUIRE(restored.objects.front()->volumes.size() == 1);
+        CHECK_FALSE(restored.objects.front()->volumes.front()->config.has("sparse_infill_strategy"));
+        return;
+    }
+    REQUIRE(loaded.option("sparse_infill_strategy") != nullptr);
+    CHECK(loaded.option("sparse_infill_strategy")->serialize() == strategy);
+    REQUIRE(restored.objects.size() == 1);
+    REQUIRE(restored.objects.front()->config.option("sparse_infill_strategy") != nullptr);
+    CHECK(restored.objects.front()->config.option("sparse_infill_strategy")->serialize() == "crossing");
+    REQUIRE(restored.objects.front()->volumes.size() == 1);
+    REQUIRE(restored.objects.front()->volumes.front()->config.option("sparse_infill_strategy") != nullptr);
+    CHECK(restored.objects.front()->volumes.front()->config.option("sparse_infill_strategy")->serialize() == "non_crossing");
+}

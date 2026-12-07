@@ -691,3 +691,19 @@ TEST_CASE("A changed filament switcher state invalidates grouping", "[Print][Mul
     CHECK_FALSE(print.is_step_done(psWipeTower));
     CHECK_FALSE(print.is_step_done(psSkirtBrim));
 }
+
+TEST_CASE("Print validation warns about explicit crossing sparse walls above three lines", "[Print][SparseInfillStrategy]")
+{
+    const auto [pattern, strategy, lines, density, warned] = GENERATE(table<std::string, std::string, int, std::string, bool>({
+        {"grid", "crossing", 4, "20%", true}, {"adaptivecubic", "crossing", 4, "20%", true},
+        {"grid", "crossing", 3, "20%", false}, {"grid", "non_crossing", 4, "20%", false},
+        {"grid", "default", 4, "20%", false}, {"gyroid", "crossing", 4, "20%", false},
+        {"grid", "crossing", 4, "0%", false}, {"grid", "crossing", 4, "100%", false}}));
+    CAPTURE(pattern, strategy, lines, density);
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({{"sparse_infill_pattern", pattern}, {"sparse_infill_strategy", strategy},
+        {"fill_multiline", lines}, {"sparse_infill_density", density}});
+    std::vector<StringObjectException> warnings;
+    REQUIRE(validate_cubes(config, warnings).string.empty());
+    CHECK(count_opt_key(warnings, "sparse_infill_strategy") == (warned ? 1u : 0u));
+}

@@ -3002,6 +3002,34 @@ bool FillRectilinear::fill_surface_by_multilines(const Surface *surface, FillPar
     params.density /= double(sweep_params.size());
     assert(params.density > 0.0001f && params.density <= 1.f);
 
+    if (params.infill_strategy == InfillStrategy::Crossing && has_infill_strategy(params.pattern)) {
+        ExPolygonWithOffset boundary(surface->expolygon, 0, float(scale_(this->overlap - 0.5 * this->spacing)));
+        if (boundary.n_contours == 0)
+            return true;
+        Polylines lines;
+        const coord_t width = coord_t(scale_(this->spacing));
+        const coord_t period = coord_t(scale_(this->spacing) * params.multiline / params.density);
+        const auto direction = this->_infill_direction(surface);
+        for (const SweepParams &sweep : sweep_params) {
+            const float angle = direction.first + sweep.angle_base;
+            const ExPolygonWithOffset rotated(boundary, -angle);
+            for (int i = 0; i < params.multiline; ++i) {
+                const coord_t shift = coord_t(scale_(sweep.pattern_shift)) +
+                                      coord_t(std::lround((i - 0.5 * (params.multiline - 1)) * width));
+                make_fill_lines(rotated, direction.second.rotated(-angle), angle,
+                                width + coord_t(SCALED_EPSILON), period, shift, lines);
+            }
+        }
+        if (params.dont_connect()) {
+            if (lines.size() > 1)
+                lines = chain_polylines(std::move(lines));
+            append(polylines_out, std::move(lines));
+        } else if (!lines.empty())
+            connect_infill(std::move(lines), boundary.polygons_outer, get_extents(surface->expolygon.contour),
+                           polylines_out, this->spacing, params);
+        return true;
+    }
+
     ExPolygonWithOffset poly_with_offset_base(surface->expolygon, 0, float(scale_(this->overlap + 0.5 * params.multiline * this->spacing)));//increase offset to crop infill lines when using multiline infill
     if (poly_with_offset_base.n_contours == 0)
         // Not a single infill line fits.
@@ -3047,14 +3075,67 @@ bool FillRectilinear::fill_surface_by_multilines(const Surface *surface, FillPar
     return true;
 }
 
+// Upper level of a cubic band [0, h] over one period, from the crossing at (0, tau) to the one at (period, tau).
+// See docs/HLSD/multiline-infill.md.
+static std::vector<Vec2d> cubic_upper_level(double tau, double h, double period, double d1)
+{
+    const double s3     = std::sqrt(3.);
+    const double y_cut  = std::clamp(tau - 0.5 * d1, 0., h - d1) + d1;
+    const double y_flat = std::min(h, h + y_cut - 2. * d1);
+    const double x2     = (h - tau) / s3 + d1;
+    const double x3     = (h + tau) / s3 - d1;
+    // (slope, intercept) of the rising line, its chamfer, the horizontal line, the falling chamfer and line.
+    const std::array<Vec2d, 5> lines{ Vec2d(s3, tau), Vec2d(1. / s3, h - x2 / s3), Vec2d(0., y_flat),
+                                      Vec2d(-1. / s3, h + x3 / s3), Vec2d(-s3, tau + s3 * period) };
+    auto y_at = [&lines, y_cut](double x) {
+        double y = std::numeric_limits<double>::max();
+        for (const Vec2d &l : lines)
+            y = std::min(y, l.x() * x + l.y());
+        return std::max(y, y_cut);
+    };
+
+    std::vector<double> xs;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        if (lines[i].x() != 0.)
+            xs.emplace_back((y_cut - lines[i].y()) / lines[i].x());
+        for (size_t j = i + 1; j < lines.size(); ++j)
+            xs.emplace_back((lines[j].y() - lines[i].y()) / (lines[i].x() - lines[j].x()));
+    }
+    xs.erase(std::remove_if(xs.begin(), xs.end(), [period](double x) { return x <= 1. || x >= period - 1.; }), xs.end());
+    xs.insert(xs.end(), { 0., period });
+    std::sort(xs.begin(), xs.end());
+    xs.erase(std::unique(xs.begin(), xs.end(), [](double a, double b) { return b - a < 1.; }), xs.end());
+
+    std::vector<Vec2d> pts;
+    for (double x : xs) {
+        const Vec2d p(x, y_at(x));
+        if (pts.size() >= 2) {
+            const Vec2d &a = pts[pts.size() - 2], &b = pts.back();
+            if (std::abs((b.y() - a.y()) / (b.x() - a.x()) - (p.y() - b.y()) / (p.x() - b.x())) < EPSILON)
+                pts.pop_back();
+        }
+        pts.emplace_back(p);
+    }
+    return pts;
+}
+
+// How far the lines of one direction of Quarter Cubic lie to either side of their center at this z.
+static coord_t quarter_cubic_shift(double z, double pattern_z_shift, coord_t period, coord_t min_shift)
+{
+    coord_t shift = coord_t(boost::math::float_constants::one_div_root_two * (scale_(z) + pattern_z_shift * period * 2)) % period;
+    shift = std::min(shift, period - shift); // symmetry due to the fact that we are applying the shift in both directions
+    shift = std::min(shift, period / 2 - min_shift); // don't put lines too close to each other
+    return std::max(shift, min_shift);               // don't put lines too close to each other
+}
+
 bool FillRectilinear::fill_surface_trapezoidal(
     const Surface*                            surface,
     FillParams                                params,
     const std::initializer_list<SweepParams>& sweep_params,
     Polylines&                                polylines_out,
-    int                                       Pattern_type) // 0=grid, 1=triangular, 2=stars
+    int                                       Pattern_type) // 0=grid, 1=triangular, 2=stars, 3=cubic, 4=quarter cubic
 {
-    assert(params.multiline > 1);
+    assert(params.non_crossing());
 
     Polylines polylines;
 
@@ -3070,6 +3151,9 @@ bool FillRectilinear::fill_surface_trapezoidal(
         // Grid pattern parameters
         period     = coord_t((2.0 * d1 / params.density) * std::sqrt(2.0));
         base_angle = rotate_vector.first + M_PI_4; // 45
+    } else if (Pattern_type == 4) {
+        period     = coord_t(double(d1) / params.density) * 4;
+        base_angle = rotate_vector.first + M_PI_4;
     } else {
         // Triangular-family pattern parameters (triangles / stars)
         period     = coord_t((2.0 * d1 / params.density) * std::sqrt(3.0));
@@ -3085,6 +3169,17 @@ bool FillRectilinear::fill_surface_trapezoidal(
     // Use extended object bounding box for consistent pattern across layers
     BoundingBox bb = this->extended_object_bounding_box();
     const size_t infill_layer_id = (surface->thickness_layers > 0) ? this->layer_id / surface->thickness_layers : this->layer_id;
+    const size_t layer_mod = Pattern_type == 4 ? 0 : infill_layer_id % 3;
+    const double angle = layer_mod * 2.0 * M_PI / 3.0;
+    BoundingBox cover;
+    if (Pattern_type >= 3) {
+        Polygon local = expolygon.contour;
+        local.translate(-rotate_vector.second.x(), -rotate_vector.second.y());
+        if (layer_mod)
+            local.rotate(-angle);
+        cover = get_extents(local);
+        cover.offset(period);
+    }
 
     switch (Pattern_type) {
     case 0: // Grid / Trapezoidal
@@ -3347,10 +3442,114 @@ bool FillRectilinear::fill_surface_trapezoidal(
         break;
     }
 
+    case 3: // Cubic
+    {
+        // Same z shifted lines as the single-line cubic; the slanted ones cross tau above the horizontal ones.
+        auto pos_mod = [](double a, double m) { const double r = std::fmod(a, m); return r < 0. ? r + m : r; };
+        const double h     = 0.5 * std::sqrt(3.0) * period;
+        const double shift = scale_(std::sqrt(0.5) * this->z);
+        const double tau   = pos_mod(-3. * shift, h);
+        const double y0    = pos_mod(-2. * shift, 2. * h);
+
+        std::array<std::vector<Vec2d>, 2> levels{ cubic_upper_level(h - tau, h, period, d1), cubic_upper_level(tau, h, period, d1) };
+        for (Vec2d &p : levels.front())
+            p.y() = h - p.y();
+
+        const int64_t n_min = int64_t(std::floor((cover.min.y() - y0) / h)) - 1;
+        const int64_t n_max = int64_t(std::ceil((cover.max.y() - y0) / h)) + 1;
+        polylines.reserve(size_t(n_max - n_min + 1) * levels.size());
+        for (int64_t n = n_min; n <= n_max; ++n) {
+            const double  x_off = (n & 1) ? 0.5 * period : 0.;
+            const double  base  = y0 + double(n) * h - tau;
+            const int64_t j_min = int64_t(std::floor((cover.min.x() - x_off) / period)) - 1;
+            const int64_t j_max = int64_t(std::ceil((cover.max.x() - x_off) / period));
+            for (const std::vector<Vec2d> &level : levels) {
+                Polyline row;
+                row.points.reserve(size_t(j_max - j_min + 1) * level.size());
+                for (int64_t j = j_min; j <= j_max; ++j)
+                    for (size_t i = (j == j_min) ? 0 : 1; i < level.size(); ++i)
+                        row.points.emplace_back(coord_t(std::round(x_off + double(j * period) + level[i].x())),
+                                                coord_t(std::round(base + level[i].y())));
+                polylines.emplace_back(std::move(row));
+            }
+        }
+        break;
+    }
+
+    case 4: // Quarter Cubic
+    {
+        // Staircases on the lines of the single-line pattern. See docs/HLSD/multiline-infill.md.
+        const double cos45 = std::sqrt(0.5);
+        const double a     = quarter_cubic_shift(this->z, 0., period, d1 / 2);
+        const double b     = quarter_cubic_shift(this->z, 0.5, period, d1 / 2);
+        const double p     = period;
+
+        // How far the crossings on one line of a pair move up and those on the other down, where the lines are too close for two cuts.
+        auto push = [&](double shift) { return 0.5 * (std::max(0., d1 - 2. * shift * cos45) - std::max(0., d1 - (p - 2. * shift) * cos45)); };
+        const double push_a = push(a);
+        const double push_b = push(b);
+
+        // The valley and peak bends of one period of a staircase. Odd lines of v are at +b, even ones at -b, a period every two.
+        auto staircase = [&](int first_v_line) {
+            std::vector<Vec2d> level;
+            auto bend = [&](int u_side, int v_line, bool peak) {
+                const int    v_side = v_line % 2 ? 1 : -1;
+                const double u      = u_side * a;
+                const double v      = v_side * b + (v_line / 2) * p;
+                const double moved  = v_side * push_b - u_side * push_a;
+                const double half   = 0.5 * d1 + (peak ? -moved : moved);
+                const double x      = cos45 * (u + v);
+                const double y      = cos45 * (v - u) + moved + (peak ? -0.5 : 0.5) * d1;
+                level.emplace_back(x - half, y);
+                level.emplace_back(x + half, y);
+            };
+            bend(-1, first_v_line, false);
+            bend(-1, first_v_line + 1, true);
+            bend(1, first_v_line + 1, false);
+            bend(1, first_v_line + 2, true);
+            return level;
+        };
+        const std::array<std::vector<Vec2d>, 2> levels{ staircase(0), staircase(1) };
+
+        // Odd layers mirror the rows across the diagonal of this frame, which keeps the lines in place.
+        const bool transposed = infill_layer_id % 2 == 1;
+        if (transposed)
+            cover = BoundingBox(Point(cover.min.y(), cover.min.x()), Point(cover.max.y(), cover.max.x()));
+
+        // A period along u moves a staircase onto the next one, along both u and v onto itself.
+        const double  row_step = cos45 * p;
+        const int64_t n_min    = int64_t(std::floor((-row_step - cover.max.y()) / row_step));
+        const int64_t n_max    = int64_t(std::ceil((2. * row_step - cover.min.y()) / row_step));
+        polylines.reserve(size_t(n_max - n_min + 1) * levels.size());
+        for (int64_t n = n_min; n <= n_max; ++n) {
+            const Vec2d   offset(double(n) * row_step, -double(n) * row_step);
+            const int64_t j_min = int64_t(std::floor((cover.min.x() - offset.x()) / (2. * row_step))) - 1;
+            const int64_t j_max = int64_t(std::ceil((cover.max.x() - offset.x()) / (2. * row_step))) + 1;
+            for (const std::vector<Vec2d> &level : levels) {
+                Polyline row;
+                row.points.reserve(size_t(j_max - j_min + 1) * level.size());
+                for (int64_t j = j_min; j <= j_max; ++j)
+                    for (const Vec2d &bend_point : level) {
+                        const Vec2d q = offset + bend_point + Vec2d(2. * double(j) * row_step, 0.);
+                        const Point pt(coord_t(std::round(transposed ? q.y() : q.x())), coord_t(std::round(transposed ? q.x() : q.y())));
+                        // On a short segment, the two bends meet.
+                        if (row.points.empty() || (pt - row.points.back()).cwiseAbs().maxCoeff() > coord_t(SCALED_EPSILON))
+                            row.points.emplace_back(pt);
+                    }
+                polylines.emplace_back(std::move(row));
+            }
+        }
+        break;
+    }
+
     default:
         // Handle unknown pattern type
         break;
     }
+
+    if (Pattern_type == 3 && layer_mod)
+        for (Polyline &pl : polylines)
+            pl.rotate(angle, Point(0, 0));
 
     // Orca: cases 1 & 2 build the pattern symmetrically around the origin, so on their own they
     // phase to the global origin and every part shares one grid. Shift the pattern onto the box
@@ -3375,6 +3574,8 @@ bool FillRectilinear::fill_surface_trapezoidal(
 
     // Intersect polylines with offset expolygon
     polylines = intersection_pl(std::move(polylines), intersection_surface);
+    if (params.infill_strategy == InfillStrategy::NonCrossing && params.multiline > 1)
+        join_close_ends(polylines, SCALED_EPSILON, true, intersection_surface, InfillJoinMode::Coincident);
 
     // Remove very short segments that may cause connection issues
     const double minlength = scale_(0.8 * this->spacing);
@@ -3446,7 +3647,7 @@ Polylines FillGrid::fill_surface(const Surface *surface, const FillParams &param
 {
     Polylines polylines_out;
 
-    if (params.multiline > 1) {
+    if (params.non_crossing()) {
         // Experimental trapezoidal grid
         if (!this->fill_surface_trapezoidal(
                  surface, params,
@@ -3488,7 +3689,7 @@ Polylines FillLateralLattice::fill_surface(const Surface *surface, const FillPar
 
 Polylines FillTriangles::fill_surface(const Surface *surface, const FillParams &params){
     Polylines polylines_out;
-        if (params.multiline > 1) {
+        if (params.non_crossing()) {
         // Experimental trapezoidal grid
         if (!this->fill_surface_trapezoidal(
                  surface, params,
@@ -3510,7 +3711,7 @@ Polylines FillTriangles::fill_surface(const Surface *surface, const FillParams &
 Polylines FillStars::fill_surface(const Surface *surface, const FillParams &params)
 {
     Polylines polylines_out;
-    if (params.multiline > 1) {
+    if (params.non_crossing()) {
         if (!this->fill_surface_trapezoidal(
                  surface, params,
                  {{0.f, 0.f}, {float(M_PI / 3.), 0.f}, {float(2. * M_PI / 3.), float((3. / 2.) * this->spacing * params.multiline / params.density)}},
@@ -3529,6 +3730,11 @@ Polylines FillStars::fill_surface(const Surface *surface, const FillParams &para
 Polylines FillCubic::fill_surface(const Surface *surface, const FillParams &params)
 {
     Polylines polylines_out;
+    if (params.infill_strategy == InfillStrategy::NonCrossing) {
+        if (!this->fill_surface_trapezoidal(surface, params, {}, polylines_out, 3))
+            BOOST_LOG_TRIVIAL(error) << "FillCubic::fill_surface_trapezoidal() failed.";
+        return polylines_out;
+    }
     coordf_t dx = sqrt(0.5) * z;
     if (! this->fill_surface_by_multilines(
             surface, params, 
@@ -3542,6 +3748,11 @@ Polylines FillQuarterCubic::fill_surface(const Surface* surface, const FillParam
 {
     using namespace boost::math::float_constants;
     Polylines polylines_out;
+    if (params.infill_strategy == InfillStrategy::NonCrossing) {
+        if (!this->fill_surface_trapezoidal(surface, params, {}, polylines_out, 4))
+            BOOST_LOG_TRIVIAL(error) << "FillQuarterCubic::fill_surface_trapezoidal() failed.";
+        return polylines_out;
+    }
 
     coord_t line_width = coord_t(scale_(this->spacing)) * params.multiline;
     coord_t period = coord_t(scale_(this->spacing) *params.multiline / params.density) * 4;

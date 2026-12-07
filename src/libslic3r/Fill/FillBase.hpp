@@ -54,6 +54,11 @@ struct FillParams
     // Fill density, fraction in <0, 1>
     float       density 		{ 0.f };
     int   multiline{1};
+    InfillStrategy infill_strategy { InfillStrategy::Default };
+    // Grid/Triangles/Tri-hexagon already use non-crossing multiline under Default.
+    // The newer Cubic and Adaptive engines are gated explicitly in their fillers.
+    bool non_crossing() const { return infill_strategy == InfillStrategy::NonCrossing ||
+                                      (infill_strategy == InfillStrategy::Default && multiline > 1); }
 
     // Length of an infill anchor along the perimeter.
     // 1000mm is roughly the maximum length line that fits into a 32bit coord_t.

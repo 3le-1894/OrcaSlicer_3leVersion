@@ -13,6 +13,7 @@
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/Fill/Fill.hpp"
 #include "libslic3r/Flow.hpp"
+#include "libslic3r/IntersectionPoints.hpp"
 #include "libslic3r/Geometry.hpp"
 #include "libslic3r/Layer.hpp"
 #include "libslic3r/Print.hpp"
@@ -1556,4 +1557,249 @@ TEST_CASE("Outside segment comparisons are independent of path grouping", "[Fill
     changed.emplace_back(Point::new_scale(-1.,-1.),Point::new_scale(3.,-1.));
     CHECK(ring_segments(changed) != ring_segments(split));
     CHECK(ring_outside_segments(changed,square) != ring_outside_segments(split,square));
+}
+
+// Sparse strategy tests deliberately distinguish legacy Default from either explicit
+// engine. The separate baseline comparison also checks Default against the old binary.
+TEST_CASE("Explicit sparse infill strategies cross or turn at intersections", "[Fill][SparseInfillStrategy]")
+{
+    const std::string pattern = GENERATE("grid", "triangles", "tri-hexagon", "cubic", "quartercubic", "adaptivecubic", "supportcubic");
+    const int multiline = GENERATE(1, 2);
+    const std::string strategy = GENERATE("crossing", "non_crossing");
+    CAPTURE(pattern, multiline, strategy);
+    Print print;
+    Slic3r::Test::init_and_process_print({Slic3r::Test::cube(20)}, print,
+        {{"sparse_infill_pattern", pattern}, {"sparse_infill_density", "20%"},
+         {"fill_multiline", multiline}, {"sparse_infill_strategy", strategy},
+         {"infill_anchor", 0}, {"infill_anchor_max", 0}, {"layer_height", 0.3}});
+    size_t layers = 0, crossing_layers = 0;
+    for (const Layer *layer : print.objects().front()->layers()) {
+        Polylines paths;
+        for (const LayerRegion *region : layer->regions())
+            for (const ExtrusionEntity *entity : region->fills.flatten().entities)
+                if (entity->role() == erInternalInfill)
+                    entity->collect_polylines(paths);
+        if (paths.empty())
+            continue;
+        ++layers;
+        if (!get_intersections(to_lines(paths)).empty())
+            ++crossing_layers;
+    }
+    REQUIRE(layers > 0);
+    if (strategy == "crossing")
+        CHECK(crossing_layers > 0);
+    else
+        CHECK(crossing_layers == 0);
+}
+
+TEST_CASE("An omitted sparse infill strategy preserves Default paths", "[Fill][SparseInfillStrategy]")
+{
+    const std::string pattern = GENERATE("grid", "triangles", "tri-hexagon", "cubic", "quartercubic", "adaptivecubic", "supportcubic");
+    const int multiline = GENERATE(1, 2, 3);
+    CAPTURE(pattern, multiline);
+    DynamicPrintConfig config;
+    config.set_deserialize_strict({{"sparse_infill_pattern", pattern}, {"sparse_infill_density", "25%"},
+        {"fill_multiline", multiline}, {"sparse_infill_smooth_factor", "50%"}, {"layer_height", 0.3}});
+    REQUIRE_FALSE(config.has("sparse_infill_strategy"));
+    Print legacy;
+    Slic3r::Test::init_and_process_print({Slic3r::Test::cube(12)}, legacy, config);
+    const auto reference = sparse_infill_shape(legacy);
+    REQUIRE(reference.point_count > 0);
+    config.set_deserialize_strict({{"sparse_infill_strategy", "default"}});
+    Print explicit_default;
+    Slic3r::Test::init_and_process_print({Slic3r::Test::cube(12)}, explicit_default, config);
+    CHECK(sparse_infill_shape(explicit_default).sequence == reference.sequence);
+}
+
+TEST_CASE("Explicit non-crossing sparse infill enables corner smoothing", "[Fill][SparseInfillStrategy]")
+{
+    const std::string pattern = GENERATE("grid", "triangles", "tri-hexagon", "cubic", "quartercubic");
+    const std::string strategy = GENERATE("crossing", "non_crossing");
+    CAPTURE(pattern, strategy);
+    auto shape = [&](const std::string &factor) {
+        Print print;
+        Slic3r::Test::init_and_process_print({Slic3r::Test::cube(20)}, print,
+            {{"sparse_infill_pattern", pattern}, {"sparse_infill_density", "20%"},
+             {"fill_multiline", 1}, {"sparse_infill_strategy", strategy},
+             {"sparse_infill_smooth_factor", factor}, {"layer_height", 0.3}});
+        return sparse_infill_shape(print);
+    };
+    const auto sharp = shape("0%"), smooth = shape("100%");
+    REQUIRE(sharp.point_count > 0);
+    if (strategy == "non_crossing") {
+        CHECK(smooth.point_count > sharp.point_count);
+        CHECK(smooth.sharp_turns < sharp.sharp_turns);
+        CHECK(smooth.length < sharp.length);
+    } else
+        CHECK(smooth.sequence == sharp.sequence);
+}
+
+static Polylines strategy_fill_paths(const Print &print)
+{
+    Polylines paths;
+    for (const PrintObject *object : print.objects())
+        for (const Layer *layer : object->layers())
+            for (const LayerRegion *region : layer->regions())
+                region->fills.collect_polylines(paths);
+    return paths;
+}
+
+TEST_CASE("Sparse infill strategy leaves unsupported patterns unchanged", "[Fill][SparseInfillStrategy]")
+{
+    const std::string pattern = GENERATE("gyroid", "honeycomb", "tpmsd", "tpmsfk");
+    const int multiline = GENERATE(1, 2);
+    CAPTURE(pattern, multiline);
+    auto paths = [&](const std::string &strategy) {
+        Print print;
+        Slic3r::Test::init_and_process_print({Slic3r::Test::cube(12)}, print,
+            {{"sparse_infill_pattern", pattern}, {"sparse_infill_density", "25%"},
+             {"fill_multiline", multiline}, {"sparse_infill_strategy", strategy}, {"layer_height", 0.3}});
+        return strategy_fill_paths(print);
+    };
+    const auto reference = paths("default");
+    REQUIRE_FALSE(reference.empty());
+    CHECK(paths("crossing") == reference);
+    CHECK(paths("non_crossing") == reference);
+}
+
+TEST_CASE("Sparse infill strategy does not change solid infill", "[Fill][SparseInfillStrategy]")
+{
+    const std::string density = GENERATE("0%", "100%");
+    CAPTURE(density);
+    auto paths = [&](const std::string &strategy) {
+        Print print;
+        Slic3r::Test::init_and_process_print({Slic3r::Test::cube(12)}, print,
+            {{"sparse_infill_pattern", "cubic"}, {"sparse_infill_density", density},
+             {"fill_multiline", 2}, {"sparse_infill_strategy", strategy}, {"layer_height", 0.3}});
+        return strategy_fill_paths(print);
+    };
+    const auto reference = paths("default");
+    REQUIRE_FALSE(reference.empty());
+    CHECK(paths("crossing") == reference);
+    CHECK(paths("non_crossing") == reference);
+}
+
+TEST_CASE("Changing sparse infill strategy invalidates infill and updates object overrides", "[Fill][SparseInfillStrategy]")
+{
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({{"sparse_infill_pattern", "grid"}, {"sparse_infill_density", "20%"},
+        {"fill_multiline", 1}, {"sparse_infill_strategy", "crossing"}, {"layer_height", 0.3}});
+    Print print;
+    Model model;
+    Slic3r::Test::init_print({Slic3r::Test::cube(12)}, print, model, config);
+    print.process();
+    const auto crossing = strategy_fill_paths(print);
+    REQUIRE(print.objects().front()->is_step_done(posInfill));
+    REQUIRE(print.objects().front()->is_step_done(posPrepareInfill));
+    // An object override wins over the global Crossing choice.
+    model.objects.front()->config.set_key_value("sparse_infill_strategy", new ConfigOptionEnum<InfillStrategy>(InfillStrategy::NonCrossing));
+    CHECK(print.apply(model, config) == PrintBase::APPLY_STATUS_INVALIDATED);
+    CHECK_FALSE(print.objects().front()->is_step_done(posInfill));
+    CHECK_FALSE(print.objects().front()->is_step_done(posPrepareInfill));
+    print.process();
+    CHECK(strategy_fill_paths(print) != crossing);
+    model.objects.front()->config.erase("sparse_infill_strategy");
+    CHECK(print.apply(model, config) == PrintBase::APPLY_STATUS_INVALIDATED);
+    print.process();
+    CHECK(strategy_fill_paths(print) == crossing);
+}
+
+TEST_CASE("Explicit sparse infill stays inside regions with holes and thin necks", "[Fill][SparseInfillStrategy][Regression]")
+{
+    const InfillPattern pattern = GENERATE(ipGrid, ipTriangles, ipStars, ipCubic, ipQuarterCubic);
+    const InfillStrategy strategy = GENERATE(InfillStrategy::Crossing, InfillStrategy::NonCrossing);
+    const int multiline = GENERATE(1, 2);
+    CAPTURE(pattern, strategy, multiline);
+    ExPolygon region(Points{Point::new_scale(-20., -10.), Point::new_scale(-.2, -10.),
+        Point::new_scale(-.2, -.2), Point::new_scale(.2, -.2), Point::new_scale(.2, -10.),
+        Point::new_scale(20., -10.), Point::new_scale(20., 10.), Point::new_scale(.2, 10.),
+        Point::new_scale(.2, .2), Point::new_scale(-.2, .2), Point::new_scale(-.2, 10.), Point::new_scale(-20., 10.)});
+    Polygon hole(Points{Point::new_scale(-12., -2.), Point::new_scale(-12., 2.),
+        Point::new_scale(-8., 2.), Point::new_scale(-8., -2.)});
+    hole.make_clockwise();
+    region.holes.push_back(hole);
+    std::unique_ptr<Fill> filler(Fill::new_from_type(pattern));
+    filler->spacing = .45;
+    filler->angle = float(M_PI / 4.);
+    filler->z = 12.3;
+    FillParams params;
+    params.pattern = pattern;
+    params.infill_strategy = strategy;
+    filler->set_bounding_box(get_extents(region));
+    params.multiline = multiline;
+    params.density = .25f;
+    params.smooth_factor = strategy == InfillStrategy::NonCrossing ? .5 : 0.;
+    params.dont_adjust = true;
+    params.anchor_length = params.anchor_length_max = 0.;
+    Surface surface(stInternal, region);
+    const auto paths = filler->fill_surface(&surface, params);
+    REQUIRE_FALSE(paths.empty());
+    // Tolerate integer-coordinate clipping only, not dilation across a hole.
+    CHECK(diff_pl(paths, offset_ex(region, float(SCALED_EPSILON))).empty());
+}
+
+TEST_CASE("Sparse infill anchoring geometry follows the explicit strategy", "[Fill][SparseInfillStrategy]")
+{
+    const std::string pattern = GENERATE("grid", "cubic", "quartercubic");
+    const std::string strategy = GENERATE("crossing", "non_crossing");
+    CAPTURE(pattern, strategy);
+    Print print;
+    Slic3r::Test::init_and_process_print({Slic3r::Test::cube(12)}, print,
+        {{"sparse_infill_pattern", pattern}, {"sparse_infill_strategy", strategy},
+         {"fill_multiline", 2}, {"sparse_infill_density", "25%"}, {"layer_height", .3},
+         {"infill_anchor", 0}, {"infill_anchor_max", 0}});
+    size_t layers = 0, crossing_layers = 0;
+    for (const Layer *layer : print.objects().front()->layers()) {
+        const auto paths = layer->generate_sparse_infill_polylines_for_anchoring(nullptr, nullptr, nullptr);
+        if (paths.empty())
+            continue;
+        ++layers;
+        if (!get_intersections(to_lines(paths)).empty())
+            ++crossing_layers;
+    }
+    REQUIRE(layers > 0);
+    if (strategy == "crossing")
+        CHECK(crossing_layers > 0);
+    else
+        CHECK(crossing_layers == 0);
+}
+
+TEST_CASE("Adjacent regions keep distinct sparse infill strategies", "[Fill][SparseInfillStrategy]")
+{
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({{"sparse_infill_pattern", "grid"}, {"sparse_infill_density", "25%"},
+        {"fill_multiline", 1}, {"layer_height", .3}, {"infill_anchor", 0}, {"infill_anchor_max", 0}});
+    Model model;
+    ModelObject *object = model.add_object();
+    auto *crossing = object->add_volume(Slic3r::Test::cube(12));
+    crossing->config.set_key_value("sparse_infill_strategy", new ConfigOptionEnum<InfillStrategy>(InfillStrategy::Crossing));
+    auto *turning = object->add_volume(Slic3r::Test::cube(12));
+    turning->translate(12., 0., 0.);
+    turning->config.set_key_value("sparse_infill_strategy", new ConfigOptionEnum<InfillStrategy>(InfillStrategy::NonCrossing));
+    object->add_instance();
+    object->ensure_on_bed();
+    Print print;
+    print.auto_assign_extruders(object);
+    print.apply(model, config);
+    print.set_status_silent();
+    print.process();
+    size_t crossing_regions = 0, turning_regions = 0;
+    for (const Layer *layer : print.objects().front()->layers())
+        for (const LayerRegion *region : layer->regions()) {
+            Polylines paths;
+            for (const ExtrusionEntity *entity : region->fills.flatten().entities)
+                if (entity->role() == erInternalInfill)
+                    entity->collect_polylines(paths);
+            if (paths.empty())
+                continue;
+            if (region->region().config().sparse_infill_strategy.value == InfillStrategy::Crossing) {
+                ++crossing_regions;
+                CHECK_FALSE(get_intersections(to_lines(paths)).empty());
+            } else {
+                ++turning_regions;
+                CHECK(get_intersections(to_lines(paths)).empty());
+            }
+        }
+    CHECK(crossing_regions > 0);
+    CHECK(turning_regions > 0);
 }
