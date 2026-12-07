@@ -1,4 +1,16 @@
-# Current maintenance source update — correctness batch 2, December 6, 2026
+# Current maintenance source update — calculator startup, December 6, 2026
+
+The independently reviewed calculator startup fix is integrated for commit preparation on `maintenance/calculator-startup-integration`, starting at `7e31480bb520a7c5f0f9246dd2f4a9d81a42e7fa`. The production change and two fixture files match the isolated candidate byte-for-byte: patch SHA256 `24e2ca531cd5b92c9ab25b4f4b60f10f2c67e0ff749d35ff9e6f065bbee33c8e`. Plugin-page event handlers and scripts are attached before explicit bootstrap navigation; only the intended bootstrap document releases the readiness gate. Existing registration, once-only loading and lifetime fences remain unchanged.
+
+Focused independent source/evidence review approved this candidate with no must-fix findings. Both assertion-enabled fixture programs pass, and the old production constructor fails the same early-completion regression as expected. The changed production implementation was compiled and relinked using verified matching unchanged base objects. Three disposable warm-profile Linux starts and an automatic synthetic slice-to-calculator update passed. This is not a fresh full maintained-path build; no cache was copied or relocated. The owner's exact failing sequence was not captured, other platforms/unusual installation URLs remain unqualified, and the separate fresh permission-modal startup crash remains open.
+
+`policy.json` refreshes only the three reviewed identities and adds review provenance. All existing source/root/branch/clean-commit/ancestry, dependency, tool and package guards remain in force. The actual source gate must reject this uncommitted state; a positive committed-state check follows commit creation.
+
+The installed runtime remains correctness batch 2. This preparation changes no installed binary, deployed updater, calculator wheel, normal profile, companion service or printer. Commit creation/push and backed-up installation remain separate stages. Historical notes below retain earlier states and do not supersede this update.
+
+---
+
+# Prior maintenance source update — correctness batch 2, December 6, 2026
 
 The reviewed Bambu smooth-arc timing and Python import-diagnostics ports are integrated for commit preparation on `maintenance/calculator-startup-integration`, starting at `6d8db34c57a02c4e1aa1fa4b0cf6ba737012cab8`. The five source/test files match the isolated tested candidate byte-for-byte: patch SHA256 `01b9e4b07939aca987fbe06fd95633837e9f0d2e0ce8ffbb2400a71cdfd4f517`. Upstream merge commits are `bb22a2416ff17f3311c1e90ee9675bfd41126e95` (#17591) and `b91017a63a03ffad7824956281992a58726f6dfa` (#18091).
 

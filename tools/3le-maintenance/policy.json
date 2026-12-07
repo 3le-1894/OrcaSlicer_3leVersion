@@ -93,7 +93,7 @@
     "src/slic3r/GUI/BackgroundSlicingProcess.hpp": "184de150d3a7bb504a67abd98a55def1b41d9ffa26e51dcf74fd87fc60bc1638",
     "src/slic3r/GUI/Widgets/WebView.cpp": "0cf902ff3922ea8e5b75a34509a37b63e2701ca583173294e9e041a2fae8aa59",
     "src/slic3r/GUI/Widgets/WebView.hpp": "e630bfcfc7d96689ecad5da53138584405297255fa88970af7631964e98e6f54",
-    "src/slic3r/plugin/host/PluginPages.cpp": "f06f9e82413597b140c7c4a44b37d371b2f8abd2f5e81fc93b3e7bb10cf7701f",
+    "src/slic3r/plugin/host/PluginPages.cpp": "51dfd92b2e3e3140b17d6ade6ff38799f347790839c1b5fc393a3ac69938c0b3",
     "src/slic3r/plugin/host/PluginPages.hpp": "736e8ce74bb7a25e7caa5217e1d47d5589e0de915161ab756fe2496041c91d73",
     "tools/3le-maintenance/orca-print-calculator/PROVENANCE.json": "918cb9e575276aadef609a3f48db56cfdd551170fdad7fd522d5c0e9660da0c6",
     "tools/3le-maintenance/orca-print-calculator/plugin.patch": "d21b2cc8467525afb961c466a1cb9a1d615cfdff003691b140d6d19f4853188f",
@@ -131,10 +131,10 @@
     "tools/3le-maintenance/orca-print-calculator/source/orca_print_calculator-0.6.2+3le.connect.r3.dist-info/licenses/PrimeVue.txt": "0aa69c559104023e51ce6244bb9f4f605b6dad819af8fb1b317d8d853db98761",
     "tools/3le-maintenance/native-fixtures/README.md": "4fe160a18e36121f1e6517aba386b211addc4eb0e199a1235494b7da5047c7ff",
     "tools/3le-maintenance/native-fixtures/assertions.hpp": "2423ce5e7340b31c1059fed1b7acfd7440c50f90dbb08b0384328b293f5ed2dc",
-    "tools/3le-maintenance/native-fixtures/page_readiness.cpp": "77d8b683186d5348c59d5ede657cba03305bed592b8ab9a1904bd8dde2e46130",
+    "tools/3le-maintenance/native-fixtures/page_readiness.cpp": "3972e83b2185ee690ac43f14672b44b2807e8b6ff88a12595a6aaa83d82e9e8e",
     "tools/3le-maintenance/native-fixtures/CMakeLists.txt": "fa8fb20c1d8ab35fa88a317561fb8219d128cd03e7884932d604d9b772b298f0",
     "tools/3le-maintenance/native-fixtures/registration.cpp": "453c1efc46194b90780fbd8834720d2a51252e5c9cc389d6a6a0d422e00b7de5",
-    "tools/3le-maintenance/native-fixtures/SNIPPETS.json": "accab0a4698b6923ba17d175433643d90c35b70df571915bd814ba4991957826",
+    "tools/3le-maintenance/native-fixtures/SNIPPETS.json": "8f84f208386188903ca940fe4c15189b5e73c2ae23e32c444d393a12fc5ff764",
     "tools/3le-maintenance/dependency-hashes.json": "336309a82b28e814690ca477cf1cb408e6b8258b699f6c8bdbacb339ea013407",
     "src/libslic3r/GCode.cpp": "eb2b9a55a7fb9518cb834dd197d486c04c4efe1b576580e29195b74938f7cc74",
     "src/libslic3r/GCode/ToolOrdering.cpp": "46d23fceda0c4775c56e26c9de36ea8ee11af548c70a01816b365f82cf4aebc0",
@@ -184,6 +184,15 @@
         "18091": "b91017a63a03ffad7824956281992a58726f6dfa"
       },
       "scope": "Bambu smooth arc time estimation with radius limit; preserve original Python file/package import exceptions and tracebacks; focused timing and import regressions"
+    },
+    {
+      "id": "ORCA-CALC-STARTUP-FIX2-R1",
+      "base_commit": "7e31480bb520a7c5f0f9246dd2f4a9d81a42e7fa",
+      "patch_sha256": "24e2ca531cd5b92c9ab25b4f4b60f10f2c67e0ff749d35ff9e6f065bbee33c8e",
+      "review_md_sha256": "d807a0f971f60efc646e442db44dfab61c990b63a5dc56ba5ea5736bd26f65d5",
+      "review_json_sha256": "c1c1a14fe8e5cfd5dadeeb651a445beb6bfe4ebfaff0b91b5a342b9053f2adaa",
+      "scope": "Attach plugin-page handlers/scripts before explicit bootstrap navigation; filter initial/unrelated navigation events; actual-constructor readiness regression fixture",
+      "qualification": "Two native fixture programs; one production object compile and relink with unchanged matching base inputs; three warm-profile Linux startups and automatic synthetic slice update. Not a full fresh build or fresh-profile/platform qualification."
     }
   ]
 }

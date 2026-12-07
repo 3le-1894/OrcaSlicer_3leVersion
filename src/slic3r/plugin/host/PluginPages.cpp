@@ -20,8 +20,11 @@
 
 #include <stdexcept>
 #include <wx/bookctrl.h>
+#include <wx/filename.h>
+#include <wx/filesys.h>
 #include <wx/menu.h>
 #include <wx/sizer.h>
+#include <wx/uri.h>
 
 #include <utility>
 
@@ -74,7 +77,7 @@ PluginPage::PluginPage(wxWindow* parent, std::shared_ptr<PagesPluginCapability> 
     SetSizer(topsizer);
 
     const std::shared_ptr<std::atomic<PluginPage*>> lifetime = m_lifetime;
-    m_browser = WebView::CreateWebView(this, bootstrap_url(), [lifetime](bool success) {
+    m_browser = WebView::CreateWebView(this, wxString(), [lifetime](bool success) {
         if (PluginPage* page = lifetime->load(std::memory_order_acquire)) {
             if (!success) {
                 page->detach_capability();
@@ -109,6 +112,9 @@ PluginPage::PluginPage(wxWindow* parent, std::shared_ptr<PagesPluginCapability> 
         });
     });
 
+    // A cached bootstrap can finish during CreateWebView, before the bindings
+    // above exist. Start its navigation only after handlers and scripts are ready.
+    WebView::LoadUrl(m_browser, bootstrap_url());
 }
 
 PluginPage::~PluginPage()
@@ -136,11 +142,17 @@ wxString PluginPage::web_base_url() const
 wxString PluginPage::bootstrap_url() const
 {
     const auto path = (boost::filesystem::path(resources_dir()) / "web/dialog/PluginWebDialog/blank.html").make_preferred().string();
-    return wxString("file://") + GUI::from_u8(path);
+    return wxFileSystem::FileNameToURL(wxFileName(GUI::from_u8(path)));
 }
 
 void PluginPage::on_bootstrap_event(wxWebViewEvent& event)
 {
+    // Ignore the factory's initial empty/about:blank document and its cancellation
+    // events; only our explicit bootstrap navigation can release this gate.
+    if (!(wxURI(event.GetURL()) == wxURI(bootstrap_url()))) {
+        event.Skip();
+        return;
+    }
     m_bootstrap_ready = true;
     load_plugin_content();
     event.Skip();
