@@ -6,11 +6,35 @@
   "files": {
     "calistar_120x3.stl": "stl/calistar_120x3.stl",
     "LICENSE": "LICENSE",
-    "measurement_guide.png": "worksheet/docs/img/calistar.png"
+    "measurement_guide.png": "worksheet/docs/img/calistar.png",
+    "calistar_100x2.stl": "stl/calistar_100x2.stl",
+    "measurement_guide_100x2.svg": "worksheet/docs/img/meas_pts_2.svg"
   },
   "sha256": {
     "calistar_120x3.stl": "b3f402cbcf1a4bb10c372748c4dbb34c561ae90deca4f617f64b822b3328e21c",
     "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
-    "measurement_guide.png": "341d5819bf940dce161fea1da1b6b3c38c013e52ed96f8922d372c39738c2e0f"
+    "measurement_guide.png": "341d5819bf940dce161fea1da1b6b3c38c013e52ed96f8922d372c39738c2e0f",
+    "calistar_100x2.stl": "e4972404f0ece30c93a426ef14d3c87082507c05fb32dd12b4835c8a7a405aa5",
+    "measurement_guide_100x2.svg": "3cd64ac6204b98a13bd0e62249435d5b65a9b8f2f30fb63680a659f455211028"
+  },
+  "active_test": {
+    "model": "calistar_100x2.stl",
+    "axis_nominals_mm": [
+      100,
+      50
+    ],
+    "diagonal_nominals_mm": [
+      100
+    ],
+    "measurement_positions_per_axis": 2,
+    "reference": "worksheet/docs/javascript/calibration.js:setNominals at the same pinned revision; M=2, N=100, printScale=1"
+  },
+  "derived_files": {
+    "measurement_guide_100x2.png": {
+      "source": "measurement_guide_100x2.svg",
+      "sha256": "edd2308143ebacfb853eddbcdbd8762128ca5b3a637440c3a28d28e1ea08e961",
+      "renderer": "librsvg 2.58.0 / Pycairo 1.25.1",
+      "render": "575x575 px, white background, full SVG viewport; unmodified upstream SVG retained"
+    }
   }
 }

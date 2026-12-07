@@ -132,6 +132,40 @@ TEST_CASE("Calistar XY skew rejects incomplete or impossible measurements", "[Ca
     CHECK_THROWS_AS(calculate_calistar_xy_skew(axes, axes, invalid), std::invalid_argument);
 }
 
+TEST_CASE("The bundled Calistar model uses two axis positions and one diagonal pair", "[Calib][CalistarModel][Regression]")
+{
+    CHECK(std::string(calistar_model_filename) == "calistar_100x2.stl");
+    REQUIRE(calistar_axis_nominals.size() == 2);
+    CHECK_THAT(calistar_axis_nominals[0], Catch::Matchers::WithinAbs(100., 1e-10));
+    CHECK_THAT(calistar_axis_nominals[1], Catch::Matchers::WithinAbs(50., 1e-10));
+    REQUIRE(calistar_diagonal_nominals.size() == 1);
+    CHECK_THAT(calistar_diagonal_nominals[0], Catch::Matchers::WithinAbs(100., 1e-10));
+}
+
+TEST_CASE("The two-position Calistar model calibrates shrinkage and signed skew", "[Calib][CalistarModel][Regression]")
+{
+    // Fixed synthetic measurements represent 1% contraction and opposite
+    // 0.2 mm contour offsets on the actual 100 mm and 50 mm contact spans.
+    std::array<XYShrinkagePair, 3> readings{{
+        {calistar_axis_nominals[0], 99.2, 98.8},
+        {calistar_axis_nominals[1], 49.7, 49.3}, {}}};
+    const auto shrinkage = calculate_xy_shrinkage(readings, readings, 100., 0.02, 0.04);
+    CHECK_THAT(shrinkage.xy_percent, Catch::Matchers::WithinAbs(99., 1e-10));
+    readings[0] = {};
+    CHECK_THAT(calculate_xy_shrinkage(readings, readings, 100., 0.02, 0.04).xy_percent,
+               Catch::Matchers::WithinAbs(99., 1e-10));
+
+    const double degrees = GENERATE(-0.5, 0., 0.5);
+    const double sine = std::sin(degrees * std::acos(-1.) / 180.);
+    const std::array<XYShrinkagePair, 3> axes{{
+        {calistar_axis_nominals[0], 99., 0.},
+        {calistar_axis_nominals[1], 49.5, 0.}, {}}};
+    const std::array<XYShrinkagePair, 2> diagonals{{
+        {calistar_diagonal_nominals[0], 99. * std::sqrt(1. + sine), 99. * std::sqrt(1. - sine)}, {}}};
+    CHECK_THAT(calculate_calistar_xy_skew(axes, axes, diagonals).degrees,
+               Catch::Matchers::WithinAbs(degrees, 1e-10));
+}
+
 namespace {
 
 // The width-resolution getters are protected; expose them so the resolution can be asserted directly.

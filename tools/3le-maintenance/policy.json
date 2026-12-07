@@ -87,7 +87,13 @@
     "src/slic3r/Utils/MoonrakerPrinterAgent.cpp",
     "src/slic3r/Utils/MoonrakerPrinterAgent.hpp",
     "tests/slic3rutils/CMakeLists.txt",
-    "tests/slic3rutils/test_printer_identity.cpp"
+    "tests/slic3rutils/test_printer_identity.cpp",
+    "resources/calib/xy_shrinkage/PROVENANCE.json",
+    "resources/calib/xy_shrinkage/README.txt",
+    "resources/calib/xy_shrinkage/calistar_100x2.stl",
+    "resources/calib/xy_shrinkage/measurement_guide_100x2.png",
+    "resources/calib/xy_shrinkage/measurement_guide_100x2.svg",
+    "src/libslic3r/XYShrinkageCalibration.hpp"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
@@ -146,14 +152,14 @@
     "src/libslic3r/PrintConfig.hpp": "a615bd95ced64cee38554793533c9168ef523f0062ea9cfe17fedd4df98e6bfc",
     "src/libslic3r/calib.cpp": "fcb8366e9cef527f30a99d2ec945ed500e7cf801fbed5d2914e5402978f8c2f1",
     "src/libslic3r/calib.hpp": "201033855733a033b464eddeb178c002ba1260c8e7c5ddd1d33447756965ac77",
-    "src/slic3r/GUI/CalibrationPanel.cpp": "c8f03b9565df9e8e525418d7e5d86dcda3602f66b6dc85ae89b95927c889e9f9",
+    "src/slic3r/GUI/CalibrationPanel.cpp": "496df97f0b558da64c92306b7d3ca6f55b8e00105c99f21b896a9f0951e80f93",
     "src/slic3r/GUI/PresetComboBoxes.cpp": "821957eced614a7d6868fd1cd1e5d1acc1c4b7a902c81f6e63a759ae06f6d368",
     "src/slic3r/GUI/PresetComboBoxes.hpp": "dadfbcede86678afbec3ee7d56cf105ac117450795faf84162af49cd125fb055",
     "src/slic3r/GUI/calib_dlg.cpp": "175eb4b6a37d0a036534447623e0bf885075206f48ad8fcca55addfa334a4de1",
     "src/slic3r/GUI/calib_dlg.hpp": "2b4dfeccac8d350c455afcd0f47dc2c68c895dd19089c6359ad15ddd5859723e",
     "tests/fff_print/test_gcodewriter.cpp": "29a7709677f28410be9c295fb0518bee6990596f412aaccc6f3047b3623093e3",
     "tests/fff_print/test_print.cpp": "4dc2e0afee8699e0478757b4d2a4a0b09c356e11e6da94737e8a000b3c3a8d3d",
-    "tests/libslic3r/test_calib.cpp": "e3e5b68f94c2b5d4f45ff5d8e5e6319d46261e456f107639cbfaf565abcb8cb1",
+    "tests/libslic3r/test_calib.cpp": "53067b18695fce77ab6ba6425794f7a25e3d8f061e135cc26a6278eb45bc5970",
     "tests/libslic3r/test_toolordering_nozzle_group.cpp": "bb1025bd1774cf301cf0f2995534a0ab6b7acb41460823d9b84dd2f4232d31c2",
     "src/libslic3r/GCode/GCodeProcessor.cpp": "aaf4eb5434a3db84a50f77819a5e2dbd9323648695c625ac661734a1ac0d2ec8",
     "src/libslic3r/GCode/GCodeProcessor.hpp": "e71001a62ca08037f9547ca7a2f0220d91e725ac532ee1a3f098029f65253cf6",
@@ -163,7 +169,13 @@
     "src/slic3r/Utils/MoonrakerPrinterAgent.cpp": "8b7e9e9150567440b28e1b55c6728ebf1b4fad1f983e25b30be56c325ab2d73c",
     "src/slic3r/Utils/MoonrakerPrinterAgent.hpp": "b09687d4cf116f7631992bd80726603a500c8c221ef7a204a17496ddd100fc3a",
     "tests/slic3rutils/CMakeLists.txt": "3788ef9014d3534d1cc53015379234e8c80ef44803e7db7564dab86592ab406b",
-    "tests/slic3rutils/test_printer_identity.cpp": "b4272e5b11be9be62ace10150af789286ec0445441ed71f4497bd390c7b7df72"
+    "tests/slic3rutils/test_printer_identity.cpp": "b4272e5b11be9be62ace10150af789286ec0445441ed71f4497bd390c7b7df72",
+    "resources/calib/xy_shrinkage/PROVENANCE.json": "d84c08a1f4530451aa3076387824aa34d04aa16ffcae0c93534d6432c2993e8e",
+    "resources/calib/xy_shrinkage/README.txt": "6e81170a91b8a6287db62f3e6ec8643b1c844812724b6c3adfe0edf7d2e94d62",
+    "resources/calib/xy_shrinkage/calistar_100x2.stl": "e4972404f0ece30c93a426ef14d3c87082507c05fb32dd12b4835c8a7a405aa5",
+    "resources/calib/xy_shrinkage/measurement_guide_100x2.png": "edd2308143ebacfb853eddbcdbd8762128ca5b3a637440c3a28d28e1ea08e961",
+    "resources/calib/xy_shrinkage/measurement_guide_100x2.svg": "3cd64ac6204b98a13bd0e62249435d5b65a9b8f2f30fb63680a659f455211028",
+    "src/libslic3r/XYShrinkageCalibration.hpp": "695db52308cb733caff4bd4a5df5b9f82608b7e812e763d3f19b3607d26fde6a"
   },
   "external_tools": {
     "uv": {
@@ -212,6 +224,17 @@
       "scope": "Resolve same-agent saved Moonraker identity before edited preset fallback; preserve unknown model values and existing connection/config behavior. Startup migration18132 absent and excluded.",
       "qualification": "Four focused Catch2 cases/179 reported assertions pass; old preset-only behavior yields13 expected model-only failures. Targeted object compilation/relink, not full fresh build. Separate disposable Linux saved identity/restart/mismatched and matching filament sync checks pass.",
       "gui_results_sha256": "6132b4e0ed1ef2e342eaac679b4aa50baf9159d59c4827cca5a92907f358249b"
+    },
+    {
+      "id": "ORCA-CALISTAR-100X2-R1",
+      "base_commit": "d23fbe8cbb407272eeeed1378db946cf221a15b3",
+      "upstream_commit": "79b019fc66b92b26becd126a56b35fd34e2b5ba0",
+      "patch_sha256": "7eeaaff17cfdf10602f2e1677c491af146f5ea5b1dee179ae1767134f39d1b94",
+      "review_md_sha256": "98a72f31583aae3bd2124c85700f7ce97d8ed8f09a3406516d4e5d8b5784459d",
+      "review_json_sha256": "ef89f23bb6dd9e17e34edb411faa261cecd82e204e2c5b19a8fef8f8988cba02",
+      "gui_results_sha256": "17636503c16029204938009b228487086527506ef0eb4c3821b49b725d43aa77",
+      "scope": "Use the bundled Calistar 100x2 model with 100/50 mm axis rows, one 100 mm diagonal pair and matching two-position guide; preserve generic math, two-decimal shrinkage output/apply behavior and guards.",
+      "qualification": "Independent focused source/evidence approval. Nine actual selected header-only calibration cases/81 assertions; stale-nominal control yields 11 expected failures. Fresh panel compile and app relink against verified matching baseline inputs, not full fresh build. Separate disposable Linux loader/diagram/form/math/command-guard observations passed. Saved-project export remains NOT QUALIFIED; app exit 0 and wrapper 143 separately retained; no independent GUI replay or physical print."
     }
   ]
 }

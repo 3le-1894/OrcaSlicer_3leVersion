@@ -10,6 +10,12 @@
 
 namespace Slic3r {
 
+// Keep the bundled Calistar model and its measurement tables in agreement.
+// 100x2 means 100 mm wide with two axis positions, not 2 mm tall.
+inline constexpr char calistar_model_filename[] = "calistar_100x2.stl";
+inline constexpr std::array<double, 2> calistar_axis_nominals{{100., 50.}};
+inline constexpr std::array<double, 1> calistar_diagonal_nominals{{100.}};
+
 // Calistar's worksheet uses the ratio of summed measured and nominal lengths.
 // Require matched inside/outside readings so a constant contour/flow offset
 // cancels, rather than interpreting that offset as material shrinkage.
