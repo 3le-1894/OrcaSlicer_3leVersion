@@ -8,6 +8,7 @@
 
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/AppConfig.hpp"
+#include "libslic3r/Thread.hpp"
 
 #include "test_utils.hpp"
 
@@ -113,6 +114,104 @@ struct RenameTestCollection : public PresetCollection
 };
 
 } // namespace
+
+TEST_CASE("Editing a local process preserves its printer bundle and other same-named processes", "[Preset][LocalProcess]")
+{
+    ScopedTemporaryDir temp;
+    PresetBundle bundle;
+    PresetsConfigSubstitutions substitutions;
+    const std::string friendly = "0.16 │ Quality PLA │ Tuned";
+    const fs::path first = temp.path() / PRESET_LOCAL_DIR / "first";
+    const fs::path second = temp.path() / PRESET_LOCAL_DIR / "second";
+    for (const auto& dir : {first, second})
+        write_print_preset(bundle.prints.default_preset().config, dir / PRESET_PRINT_NAME / (friendly + ".json"), friendly);
+    auto bytes = [](const fs::path& path) {
+        std::ifstream in(path.string(), std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+    const std::string first_before = bytes(first / PRESET_PRINT_NAME / (friendly + ".json"));
+    for (const auto& dir : {first, second})
+        bundle.prints.load_presets(dir.string(), PRESET_PRINT_NAME, substitutions, ForwardCompatibilitySubstitutionRule::Disable);
+    const std::string first_id = "_local/first/" + friendly;
+    const std::string second_id = "_local/second/" + friendly;
+    REQUIRE(bundle.prints.select_preset_by_name(second_id, true));
+    REQUIRE(bundle.prints.get_selected_preset().can_overwrite());
+    CHECK(bundle.prints.resolve_save_name(friendly) == second_id);
+    CHECK(bundle.prints.resolve_save_name(friendly, true) == friendly);
+    CHECK(bundle.prints.resolve_save_name(friendly, false, true) == friendly);
+    CHECK(bundle.prints.resolve_save_name(second_id) == second_id);
+    bundle.prints.get_edited_preset().config.set_key_value("layer_height", new ConfigOptionFloat(0.18));
+    bundle.prints.save_current_preset(bundle.prints.resolve_save_name(friendly));
+    CHECK(bytes(first / PRESET_PRINT_NAME / (friendly + ".json")) == first_before);
+    CHECK(bundle.prints.get_selected_preset().name == second_id);
+    CHECK(bundle.prints.get_selected_preset().bundle_id == "second");
+    CHECK_FALSE(fs::exists(temp.path() / PRESET_PRINT_NAME / (friendly + ".json")));
+
+    const std::string copy_name = "0.20 │ Quality PLA │ Tuned";
+    const std::string copy_id = bundle.prints.resolve_save_name(copy_name);
+    REQUIRE(copy_id == "_local/second/" + copy_name);
+    bundle.prints.get_edited_preset().config.set_key_value("layer_height", new ConfigOptionFloat(0.20));
+    bundle.prints.save_current_preset(copy_id);
+    CHECK(bundle.prints.get_selected_preset().bundle_id == "second");
+    CHECK(bundle.prints.get_selected_preset().alias == copy_name);
+    CHECK(fs::path(bundle.prints.get_selected_preset().file).parent_path() == second / PRESET_PRINT_NAME);
+    CHECK(fs::exists(second / PRESET_PRINT_NAME / (copy_name + ".json")));
+
+    PresetBundle reloaded;
+    for (const auto& dir : {first, second})
+        reloaded.prints.load_presets(dir.string(), PRESET_PRINT_NAME, substitutions, ForwardCompatibilitySubstitutionRule::Disable);
+    const Preset* edited = reloaded.prints.find_preset(second_id, false);
+    const Preset* copied = reloaded.prints.find_preset(copy_id, false);
+    REQUIRE(edited != nullptr);
+    REQUIRE(copied != nullptr);
+    CHECK_THAT(edited->config.opt_float("layer_height"), Catch::Matchers::WithinAbs(0.18, 1e-9));
+    CHECK_THAT(copied->config.opt_float("layer_height"), Catch::Matchers::WithinAbs(0.20, 1e-9));
+    CHECK(reloaded.prints.find_preset(first_id, false)->alias == friendly);
+}
+
+TEST_CASE("Subscribed bundles and bundled machine or filament presets remain read-only", "[Preset][LocalProcess]")
+{
+    for (const auto type : {Preset::TYPE_PRINT, Preset::TYPE_FILAMENT, Preset::TYPE_PRINTER}) {
+        Preset remote(type, "_subscribed/remote/Quality");
+        remote.bundle_id = "remote";
+        CHECK_FALSE(remote.can_overwrite());
+        Preset local(type, "_local/local/Quality");
+        local.bundle_id = "local";
+        CHECK(local.can_overwrite() == (type == Preset::TYPE_PRINT));
+        local.is_system = true;
+        CHECK_FALSE(local.can_overwrite());
+        local.is_system = false;
+        local.is_default = true;
+        CHECK_FALSE(local.can_overwrite());
+    }
+}
+
+TEST_CASE("Printer preset links persist separately from the last watched device", "[Preset][DeviceLink]")
+{
+    save_main_thread_id();
+    ScopedTemporaryDir temp;
+    struct RestoreDataDir {
+        std::string previous = data_dir();
+        ~RestoreDataDir() { set_data_dir(previous); }
+    } restore;
+    set_data_dir(temp.string());
+    AppConfig config;
+    for (const std::string preset : {"Printer A 0.4", "Printer A 0.6"}) {
+        config.set("preset_device_agents", preset, std::string("bambu"));
+        config.set("preset_device_ids", preset, std::string("device-a"));
+    }
+    config.set("preset_device_agents", "Printer B 0.4", std::string("bambu"));
+    config.set("preset_device_ids", "Printer B 0.4", std::string("device-b"));
+    config.set("user_last_selected_machine", std::string("watched-device"));
+    config.save();
+    AppConfig loaded;
+    REQUIRE(loaded.load().empty());
+    CHECK(loaded.get("preset_device_ids", "Printer A 0.4") == "device-a");
+    CHECK(loaded.get("preset_device_ids", "Printer A 0.6") == "device-a");
+    CHECK(loaded.get("preset_device_ids", "Printer B 0.4") == "device-b");
+    CHECK(loaded.get("preset_device_agents", "Printer A 0.4") == "bambu");
+    CHECK(loaded.get("user_last_selected_machine") == "watched-device");
+}
 
 TEST_CASE("Preset identity is canonicalized from load path", "[Preset][Identity]")
 {

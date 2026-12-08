@@ -1,5 +1,6 @@
 #pragma once
 #include <mutex>
+#include <tuple>
 #include "libslic3r/CommonDefs.hpp"
 
 #include "slic3r/Utils/json_diff.hpp"
@@ -32,6 +33,7 @@ private:
     std::string selected_machine;                               /* dev_id */
     std::string local_selected_machine;                         /* dev_id */
     bool m_auto_restore_attempted{false};
+    std::tuple<std::string, std::string, std::string> m_preset_device_request;
     std::map<std::string, MachineObject*> localMachineList;     /* dev_id -> MachineObject*, localMachine SSDP   */
     std::map<std::string, MachineObject*> userMachineList;      /* dev_id -> MachineObject*  cloudMachine of User */
 
@@ -49,7 +51,10 @@ public:
     MachineObject* get_selected_machine();
     // Internal disconnects must not erase the user's preferred device.
     bool set_selected_machine(std::string dev_id, bool remember_selection = true);
-    void reset_auto_restore() { m_auto_restore_attempted = false; }
+    void reset_auto_restore() { m_auto_restore_attempted = false; m_preset_device_request = {}; }
+    // An explicit local preset/device link takes precedence over instance-wide restoration.
+    bool select_preset_device();
+    void acknowledge_preset_device_request();
 
     // why: clears stale sidebar sync-status / AMS visuals. Public so the printer-agent
     // swap path can reuse it instead of duplicating the two sidebar calls.

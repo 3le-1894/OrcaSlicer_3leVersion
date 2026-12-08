@@ -35,6 +35,7 @@
 #include <wx/artprov.h>
 #include <wx/webrequest.h>
 #include <map>
+#include <cstdint>
 #include <vector>
 #include <memory>
 #include "Event.hpp"
@@ -100,6 +101,8 @@ private:
 
     int last_status;
     bool m_initialized { false };
+    std::uint64_t m_device_selection_generation{0};
+    void select_printer(const std::string& device_id, bool manual);
     bool update_flag{false};
     wxTimer* m_refresh_timer = nullptr;
 
@@ -128,9 +131,11 @@ public:
 
     StatusPanel* get_status_panel() {return m_status_info_panel;};
 	void select_machine(std::string machine_sn);
+    void select_machine_for_preset(std::string machine_sn, std::string preset_name, std::string agent_id);
     void on_timer(wxTimerEvent& event);
     void on_select_printer(wxCommandEvent& event);
     void on_printer_clicked(wxMouseEvent &event);
+    void on_printer_link_menu(wxContextMenuEvent &event);
     void on_size(wxSizeEvent &event);
 
     /* update apis */

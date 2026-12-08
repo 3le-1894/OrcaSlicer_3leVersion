@@ -151,6 +151,7 @@ SavePresetDialog::Item::Item(Preset::Type type, const std::string &suffix, wxBox
             // Bind the checkbox event to update the detach state for this item
             detach_checkbox->Bind(wxEVT_TOGGLEBUTTON, [this, detach_checkbox](wxCommandEvent& event) {
                 m_detach = detach_checkbox->GetValue();
+                update();
                 event.Skip(); // Let CheckBox update its bitmap for the new state.
             });
 
@@ -168,15 +169,19 @@ SavePresetDialog::Item::Item(Preset::Type type, const std::string &suffix, wxBox
     }
     
     m_radio_group->Bind(wxEVT_COMMAND_RADIOBOX_SELECTED, [this](wxCommandEvent &e) {
-        m_save_to_project = m_radio_group->GetSelection() == 1;
+        const bool save_to_project = m_radio_group->GetSelection() == 1;
+        if (m_save_to_project == save_to_project)
+            return; // SetSelection also emits synchronously when the selection is unchanged.
+        m_save_to_project = save_to_project;
+        update();
     });
 
     bool is_project_embedded = m_presets->get_edited_preset().is_project_embedded;
+    m_save_to_project = is_project_embedded;
     m_radio_group->SetSelection(is_project_embedded ? 1 : 0);
 
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << ", create item: type" << Preset::get_type_string(m_type) << ", preset " << m_preset_name
                             << ", is_project_embedded = " << is_project_embedded;
-    update();
 }
 
 void SavePresetDialog::Item::update()
@@ -208,13 +213,19 @@ void SavePresetDialog::Item::update()
         m_valid_type = NoValid;
     }
 
-    const Preset *existing = m_presets->find_preset(m_preset_name, false);
+    std::string save_name = preset_name();
+    const Preset *existing = m_presets->find_preset(save_name, false);
+    if (existing && m_save_to_project != existing->is_project_embedded) {
+        m_save_to_project = existing->is_project_embedded;
+        save_name = preset_name();
+        existing = m_presets->find_preset(save_name, false);
+    }
     if (m_valid_type == Valid && existing && !existing->can_overwrite()) {
         info_line = _L("Overwriting a system profile is not allowed.");
         m_valid_type = NoValid;
     }
 
-    if (m_valid_type == Valid && existing && m_preset_name != m_presets->get_selected_preset_name()) {
+    if (m_valid_type == Valid && existing && save_name != m_presets->get_selected_preset_name()) {
         if (existing->is_compatible)
             info_line = from_u8((boost::format(_u8L("Preset \"%1%\" already exists.")) % m_preset_name).str());
         else
@@ -238,7 +249,7 @@ void SavePresetDialog::Item::update()
         m_valid_type = NoValid;
     }
 
-    if (m_valid_type == Valid && m_presets->get_preset_name_by_alias(m_preset_name) != m_preset_name) {
+    if (m_valid_type == Valid && save_name == m_preset_name && m_presets->get_preset_name_by_alias(m_preset_name) != m_preset_name) {
         info_line    = _L("The name cannot be the same as a preset alias name.");
         m_valid_type = NoValid;
     }
@@ -246,11 +257,11 @@ void SavePresetDialog::Item::update()
     // BBS: add project embedded presets logic
     if (existing) { // ORCA RadioGroup
         if (existing->is_project_embedded) {
-            m_radio_group->SetSelection(1);
             m_save_to_project = true;
+            m_radio_group->SetSelection(1);
         } else {
-            m_radio_group->SetSelection(0);
             m_save_to_project = false;
+            m_radio_group->SetSelection(0);
         }
         m_radio_group->Disable();
     } else {
@@ -277,13 +288,13 @@ void SavePresetDialog::Item::update_valid_bmp()
 void SavePresetDialog::Item::accept()
 {
     if (m_valid_type == Warning) {
-        auto    it               = m_presets->find_preset(m_preset_name, false);
+        auto    it               = m_presets->find_preset(preset_name(), false);
         Preset &current_preset   = *it;
-        if (!current_preset.setting_id.empty()) {
+        if (!current_preset.is_local_process() && !current_preset.setting_id.empty()) {
             BOOST_LOG_TRIVIAL(info) << "delete preset = " << current_preset.name << ", setting_id = " << current_preset.setting_id;
             wxGetApp().delete_preset_from_cloud(current_preset.setting_id, current_preset.file);
         }
-        m_presets->delete_preset(m_preset_name);
+        m_presets->delete_preset(preset_name());
     }
 }
 
@@ -341,6 +352,8 @@ void SavePresetDialog::build(std::vector<Preset::Type> types, std::string suffix
 
     SetSizer(m_Sizer_main);
     m_Sizer_main->SetSizeHints(this);
+    for (Item *item : m_items)
+        item->update(); // Validate once after all controls and the parent sizer are ready.
 
     this->Centre(wxBOTH);
 }
@@ -367,11 +380,16 @@ void SavePresetDialog::input_name_from_other(std::string new_preset_name) {
     curr_item->m_input_ctrl->GetTextCtrl()->SetValue(new_preset_name);
 }
 
-void SavePresetDialog::confirm_from_other() {
+bool SavePresetDialog::confirm_from_other() {
+    for (Item *item : m_items)
+        item->update();
+    if (!enable_ok_btn())
+        return false;
     for (Item *item : m_items) {
         item->accept();
         if (item->type() == Preset::TYPE_PRINTER) update_physical_printers(item->preset_name());
     }
+    return true;
 }
 
 // BBS: add project relate
@@ -501,6 +519,10 @@ void SavePresetDialog::update_physical_printers(const std::string &preset_name)
 
 void SavePresetDialog::accept(wxCommandEvent &event)
 {
+    for (Item *item : m_items)
+        item->update();
+    if (!enable_ok_btn())
+        return;
     for (Item *item : m_items) {
         item->accept();
         if (item->type() == Preset::TYPE_PRINTER) update_physical_printers(item->preset_name());

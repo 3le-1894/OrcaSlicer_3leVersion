@@ -19,6 +19,7 @@
 #include <wx/wupdlock.h>
 #include <wx/dataview.h>
 #include <wx/tglbtn.h>
+#include <wx/menu.h>
 
 #include "wxExtensions.hpp"
 #include "GUI_App.hpp"
@@ -118,6 +119,8 @@ MonitorPanel::MonitorPanel(wxWindow* parent, wxWindowID id, const wxPoint& pos, 
     init_timer();
 
     m_side_tools->get_panel()->Connect(wxEVT_LEFT_DOWN, wxMouseEventHandler(MonitorPanel::on_printer_clicked), NULL, this);
+    m_side_tools->get_panel()->Bind(wxEVT_CONTEXT_MENU, &MonitorPanel::on_printer_link_menu, this);
+    m_side_tools->get_panel()->SetToolTip(_L("Right-click to link this printer to the current printer preset."));
 
     Bind(wxEVT_TIMER, &MonitorPanel::on_timer, this);
     Bind(wxEVT_SIZE, &MonitorPanel::on_size, this);
@@ -142,6 +145,7 @@ MonitorPanel::MonitorPanel(wxWindow* parent, wxWindowID id, const wxPoint& pos, 
 MonitorPanel::~MonitorPanel()
 {
     m_side_tools->get_panel()->Disconnect(wxEVT_LEFT_DOWN, wxMouseEventHandler(MonitorPanel::on_printer_clicked), NULL, this);
+    m_side_tools->get_panel()->Unbind(wxEVT_CONTEXT_MENU, &MonitorPanel::on_printer_link_menu, this);
 
     if (m_refresh_timer)
         m_refresh_timer->Stop();
@@ -264,6 +268,26 @@ void MonitorPanel::select_machine(std::string machine_sn)
     wxQueueEvent(this, event);
 }
 
+void MonitorPanel::select_machine_for_preset(std::string machine_sn, std::string preset_name, std::string agent_id)
+{
+    const auto generation = ++m_device_selection_generation;
+    CallAfter([this, generation, machine_sn, preset_name, agent_id] {
+        auto* dev = wxGetApp().getDeviceManager();
+        if (generation != m_device_selection_generation || !dev || !wxGetApp().preset_bundle)
+            return;
+        const Preset& current = wxGetApp().preset_bundle->printers.get_edited_preset();
+        if (current.name != preset_name || dev->get_current_printer_agent_id() != agent_id)
+            return;
+        if (dev->select_preset_device())
+            return; // A link created since this request was queued takes precedence too.
+        const auto& config = current.config;
+        const std::string host = config.opt_string("print_host");
+        if (host.empty() || MachineObject::dev_id_from_address(host, config.opt_string("printhost_port")) != machine_sn)
+            return;
+        select_printer(machine_sn, false);
+    });
+}
+
 
 void MonitorPanel::on_timer(wxTimerEvent& event)
 {
@@ -275,15 +299,23 @@ void MonitorPanel::on_timer(wxTimerEvent& event)
 
 void MonitorPanel::on_select_printer(wxCommandEvent& event)
 {
+    ++m_device_selection_generation; // A real Device choice cancels pending automatic selections.
+    select_printer(event.GetString().ToStdString(), true);
+}
+
+void MonitorPanel::select_printer(const std::string& device_id, bool manual)
+{
     Slic3r::DeviceManager* dev = Slic3r::GUI::wxGetApp().getDeviceManager();
     if (!dev) return;
 
-    if ( dev->get_selected_machine() && (dev->get_selected_machine()->get_dev_id() != event.GetString().ToStdString()) && m_hms_panel) {
+    if ( dev->get_selected_machine() && (dev->get_selected_machine()->get_dev_id() != device_id) && m_hms_panel) {
         m_hms_panel->clear_hms_tag();
     }
 
-    if (!dev->set_selected_machine(event.GetString().ToStdString()))
+    if (!dev->set_selected_machine(device_id))
         return;
+    if (manual)
+        dev->acknowledge_preset_device_request();
 
     set_default();
     update_all();
@@ -299,6 +331,41 @@ void MonitorPanel::on_select_printer(wxCommandEvent& event)
     }
 
     Layout();
+}
+
+void MonitorPanel::on_printer_link_menu(wxContextMenuEvent &event)
+{
+    auto* dev = wxGetApp().getDeviceManager();
+    auto* config = wxGetApp().app_config;
+    if (!dev || !config || !wxGetApp().preset_bundle)
+        return;
+    const Preset& preset = wxGetApp().preset_bundle->printers.get_edited_preset();
+    const std::string preset_name = preset.name;
+    const std::string agent = dev->get_current_printer_agent_id();
+    MachineObject* machine = dev->get_selected_machine();
+    const auto available = dev->get_my_machine_list(agent);
+    const bool can_link = !agent.empty() && machine && available.count(machine->get_dev_id()) && !preset.is_default;
+    wxMenu menu;
+    auto* link = menu.Append(wxID_ANY, wxString::Format(_L("Link selected printer to preset: %s"), from_u8(preset.label(false))));
+    auto* unlink = menu.Append(wxID_ANY, _L("Remove printer link for this preset"));
+    link->Enable(can_link);
+    unlink->Enable(!config->get("preset_device_ids", preset_name).empty());
+    if (can_link) {
+        const std::string device = machine->get_dev_id();
+        menu.Bind(wxEVT_MENU, [config, dev, preset_name, agent, device](wxCommandEvent&) {
+            config->set("preset_device_agents", preset_name, agent);
+            config->set("preset_device_ids", preset_name, device);
+            config->save();
+            dev->acknowledge_preset_device_request();
+        }, link->GetId());
+    }
+    menu.Bind(wxEVT_MENU, [config, dev, preset_name](wxCommandEvent&) {
+        config->set("preset_device_agents", preset_name, std::string());
+        config->set("preset_device_ids", preset_name, std::string());
+        config->save();
+        dev->acknowledge_preset_device_request();
+    }, unlink->GetId());
+    PopupMenu(&menu);
 }
 
 void MonitorPanel::on_printer_clicked(wxMouseEvent &event)

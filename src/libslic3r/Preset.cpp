@@ -3049,13 +3049,18 @@ void PresetCollection::save_current_preset(const std::string &new_name, bool det
         preset.is_system   = false;
         preset.is_external = false;
 
-        preset.bundle_id.clear();
-
-        preset.file        = this->path_for_preset(preset);
+        const std::string local_prefix = std::string(PRESET_LOCAL_DIR) + "/" + curr_preset.bundle_id + "/";
+        if (curr_preset.is_local_process() && !detach && !save_to_project && new_name.rfind(local_prefix, 0) == 0) {
+            preset.file = (fs::path(curr_preset.file).parent_path() / (get_preset_bare_name(new_name) + ".json")).string();
+            set_custom_preset_alias(preset);
+        } else {
+            preset.bundle_id.clear();
+            preset.file = this->path_for_preset(preset);
+        }
         // The newly saved preset will be activated -> make it visible.
         preset.is_visible  = true;
-        // Just system presets have aliases
-        preset.alias.clear();
+        if (!preset.is_local_process())
+            preset.alias.clear();
         //BBS: add project embedded preset logic
         if (save_to_project) {
             preset.is_project_embedded = true;
@@ -3092,6 +3097,13 @@ void PresetCollection::save_current_preset(const std::string &new_name, bool det
         this->get_selected_preset().save(&(parent_preset->config));
     else
         this->get_selected_preset().save(nullptr);
+}
+
+std::string PresetCollection::resolve_save_name(const std::string &name, bool detach, bool save_to_project) const
+{
+    if (!name.empty() && name.find('/') == std::string::npos && m_edited_preset.is_local_process() && !detach && !save_to_project)
+        return get_preset_canonical_name(name, PresetOrigin(PresetOrigin::Kind::LocalBundle, m_edited_preset.bundle_id));
+    return name;
 }
 
 bool PresetCollection::delete_current_preset()

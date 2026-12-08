@@ -269,7 +269,7 @@ public:
     bool                is_project_embedded = false;
     ConfigSubstitutions *loading_substitutions{nullptr};
     bool                is_user() const { return ! this->is_default && ! this->is_system && ! this->is_project_embedded && ! this->is_from_bundle(); }
-    bool                can_overwrite() const { return ! this->is_default && ! this->is_system && ! this->is_from_bundle(); }
+    bool                can_overwrite() const { return ! this->is_default && ! this->is_system && (! this->is_from_bundle() || this->is_local_process()); }
     //bool                is_user() const { return ! this->is_default && ! this->is_system; }
 
     // Name of the preset, usually derived form the file name.
@@ -306,6 +306,12 @@ public:
     // Presence of bundle_id is the source of truth for "came from a bundle".
     std::string         bundle_id;
     bool                is_from_bundle() const { return ! bundle_id.empty(); }
+    // Local process bundles keep printer-specific identities while sharing display names.
+    // Subscribed bundles and bundled printer/filament presets remain read-only.
+    bool                is_local_process() const {
+        return type == TYPE_PRINT && !bundle_id.empty() &&
+               name.rfind(std::string(PRESET_LOCAL_DIR) + "/" + bundle_id + "/", 0) == 0;
+    }
 
     //BBS
     Semver              version;         // version of preset
@@ -630,6 +636,7 @@ public:
     // a new preset is stored into the list of presets.
     // All presets are marked as not modified and the new preset is activated.
     //BBS: add project embedded preset logic
+    std::string     resolve_save_name(const std::string &name, bool detach = false, bool save_to_project = false) const;
     void            save_current_preset(const std::string &new_name, bool detach = false, bool save_to_project = false, Preset* _curr_preset = nullptr);
 
     // Delete the current preset, activate the first visible preset.

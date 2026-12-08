@@ -970,8 +970,46 @@ namespace Slic3r
         return "";
     }
 
+    void DeviceManager::acknowledge_preset_device_request()
+    {
+        const auto& app = GUI::wxGetApp();
+        if (!app.app_config || !app.preset_bundle)
+            return;
+        const std::string& preset = app.preset_bundle->printers.get_edited_preset().name;
+        m_preset_device_request = std::make_tuple(preset, app.app_config->get("preset_device_agents", preset),
+                                                 app.app_config->get("preset_device_ids", preset));
+    }
+
+    bool DeviceManager::select_preset_device()
+    {
+        const auto& app = GUI::wxGetApp();
+        if (!m_agent || !app.app_config || !app.preset_bundle)
+            return false;
+        const std::string& preset = app.preset_bundle->printers.get_edited_preset().name;
+        const std::string agent = app.app_config->get("preset_device_agents", preset);
+        const std::string device = app.app_config->get("preset_device_ids", preset);
+        if (agent.empty() || device.empty()) {
+            m_preset_device_request = {};
+            return false;
+        }
+        const auto request = std::make_tuple(preset, agent, device);
+        if (request == m_preset_device_request)
+            return true; // Preserve a subsequent manual Device selection; do not reconnect in a loop.
+        if (agent != get_current_printer_agent_id())
+            return true;
+        const auto available = get_my_machine_list(agent);
+        if (available.find(device) == available.end())
+            return true; // Discovery can retry, but must never choose another printer as a fallback.
+        m_preset_device_request = request;
+        if (selected_machine != device && set_selected_machine(device, false))
+            OnSelectedMachineChanged({}, device); // Refresh sidebar/filament status after selection commits.
+        return true;
+    }
+
     void DeviceManager::load_last_machine()
     {
+        if (select_preset_device())
+            return;
         // Restore only the exact device saved in this instance's data directory.
         // Discovery and cloud login are asynchronous, so callers may retry until
         // that device is available; a failed connection must not loop forever.

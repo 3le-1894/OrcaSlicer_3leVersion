@@ -6768,7 +6768,7 @@ bool Tab::select_preset(
         }
     }
     //BBS: add project embedded preset logic and refine is_external
-    assert(! delete_current || (m_presets->get_edited_preset().name != preset_name && (m_presets->get_edited_preset().is_user() || m_presets->get_edited_preset().is_project_embedded)));
+    assert(! delete_current || (m_presets->get_edited_preset().name != preset_name && m_presets->get_edited_preset().can_overwrite()));
     //assert(! delete_current || (m_presets->get_edited_preset().name != preset_name && m_presets->get_edited_preset().is_user()));
     bool current_dirty = ! delete_current && m_presets->current_is_dirty();
     bool print_tab     = m_presets->type() == Preset::TYPE_PRINT || m_presets->type() == Preset::TYPE_SLA_PRINT;
@@ -6911,7 +6911,7 @@ bool Tab::select_preset(
                     }
                 }
             }
-            if (!current_preset.setting_id.empty()) {
+            if (!current_preset.is_local_process() && !current_preset.setting_id.empty()) {
                 wxGetApp().delete_preset_from_cloud(current_preset.setting_id, current_preset.file);
             }
             BOOST_LOG_TRIVIAL(info) << "delete preset = " << current_preset.name << ", setting_id = " << current_preset.setting_id;
@@ -7010,7 +7010,7 @@ bool Tab::select_preset(
                 }
 
                 for (const Preset &preset : process_presets) {
-                    if (!preset.setting_id.empty()) {
+                    if (!preset.is_local_process() && !preset.setting_id.empty()) {
                         wxGetApp().delete_preset_from_cloud(preset.setting_id, preset.file);
                     }
                     BOOST_LOG_TRIVIAL(info) << "delete print preset = " << preset.name << ", setting_id = " << preset.setting_id;
@@ -7441,8 +7441,9 @@ void Tab::save_preset(std::string name /*= ""*/, bool detach, bool save_to_proje
         dlg.input_name_from_other(input_name);
         wxCommandEvent evt(wxEVT_TEXT, GetId());
         dlg.GetEventHandler()->ProcessEvent(evt);
-        dlg.confirm_from_other();
-        name = input_name;
+        if (!dlg.confirm_from_other())
+            return;
+        name = dlg.get_name();
         detach = dlg.get_detach_value(m_type);
     }
 
@@ -7457,6 +7458,8 @@ void Tab::save_preset(std::string name /*= ""*/, bool detach, bool save_to_proje
         save_to_project = dlg.get_save_to_project_selection(m_type);
         detach          = dlg.get_detach_value(m_type);
     }
+
+    name = m_presets->resolve_save_name(name, detach, save_to_project);
 
     //BBS record current preset name
     Preset& edited_preset = m_presets->get_edited_preset();
@@ -7489,7 +7492,10 @@ void Tab::save_preset(std::string name /*= ""*/, bool detach, bool save_to_proje
     }
 
     // set sync_info for sync service
-    if (exist_preset) {
+    if (new_preset->is_local_process()) {
+        new_preset->sync_info.clear();
+    }
+    else if (exist_preset) {
         new_preset->sync_info = "update";
         BOOST_LOG_TRIVIAL(info) << "sync_preset: update preset = " << new_preset->name;
     }

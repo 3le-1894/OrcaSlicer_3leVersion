@@ -110,7 +110,19 @@
     "tests/libslic3r/test_3mf.cpp",
     "tests/libslic3r/test_config.cpp",
     "src/slic3r/GUI/MainFrame.cpp",
-    "tests/manual_calibration_tab_visibility.md"
+    "tests/manual_calibration_tab_visibility.md",
+    "scripts/test_local_process_save_dialog.py",
+    "scripts/test_preset_device_selection.py",
+    "scripts/test_save_dialog_radio_reentry.py",
+    "src/libslic3r/Preset.hpp",
+    "src/slic3r/GUI/DeviceCore/DevManager.cpp",
+    "src/slic3r/GUI/DeviceCore/DevManager.h",
+    "src/slic3r/GUI/GUI_App.cpp",
+    "src/slic3r/GUI/Monitor.cpp",
+    "src/slic3r/GUI/Monitor.hpp",
+    "src/slic3r/GUI/SavePresetDialog.cpp",
+    "src/slic3r/GUI/SavePresetDialog.hpp",
+    "tests/libslic3r/test_preset_bundle_loading.cpp"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
@@ -198,18 +210,30 @@
     "src/libslic3r/Fill/FillAdaptive.cpp": "f20352e46c3343cccdb79ec526bf54ac05e10b966d0ea4505ca10a3d7857d545",
     "src/libslic3r/Fill/FillBase.hpp": "2822260f2a9f037fe7798cd17d0869b3c8851557d8cb659414ed00ad7b36150e",
     "src/libslic3r/Fill/FillRectilinear.cpp": "e25143de056a573ecc4c40aa2675605115be4473b5957e2c1e260047de1fccf0",
-    "src/libslic3r/Preset.cpp": "aa62777e84664a474dae9178b9709702cdeabddb252b9a47d0263c764f0c3c59",
+    "src/libslic3r/Preset.cpp": "4c92d572fe6437046dfcfb2a0239ae03526f655f7865f899b091c28baf5403f3",
     "src/libslic3r/Print.cpp": "7552165bce7eeecee57b4f5ada02946ad0962162d78279401670f7ee686f7162",
     "src/libslic3r/PrintConfig.cpp": "7e2c51071f38c9c583ae6ae67499f2b493f4a37c82dbd915924cf145facfc5fc",
     "src/libslic3r/PrintObject.cpp": "aa6755109ec0e7afbfcb560fc2dfa2f02c73a6c77d2bd17d0f76c6fb8ee3f9b6",
     "src/slic3r/GUI/ConfigManipulation.cpp": "aac0d6562f16416e600916969339e4e1300b52d77f2ed03e4895b2ae7ae3e2cb",
     "src/slic3r/GUI/GUI_Factories.cpp": "d67ff9e0ffa730bc3b3d4e451b460e15e85876e873d53899d335e749bcacdcdd",
-    "src/slic3r/GUI/Tab.cpp": "8e26d3e2d17c694e26acb5d3ffad123d1235cc5f6890c25089f1f7510fe5e927",
+    "src/slic3r/GUI/Tab.cpp": "9e4ba3daf4d415faf95fe25ce13430812b8f34cae66590e6f6f716b780f3459c",
     "tests/fff_print/test_fill.cpp": "7db299453315087ee278ab8896d5dbebe94acc63d712a9fa5259b522c0e4de10",
     "tests/libslic3r/test_3mf.cpp": "8ec02b462a5c65908a72c5623e42e3a89b087f0929deed01c3e59900100fd03c",
     "tests/libslic3r/test_config.cpp": "32580d3fdb55b0325606cb05160ce6137775cd049809275853be247e27eb89a2",
     "src/slic3r/GUI/MainFrame.cpp": "5d4025bbaa8dcfc883fa96e550623902ade67af5cf72eff2e7202b80fabbe9dc",
-    "tests/manual_calibration_tab_visibility.md": "3d8cc380204235f3628a2277fec0bf74ea6ae63e23d574e285712a9da8222532"
+    "tests/manual_calibration_tab_visibility.md": "3d8cc380204235f3628a2277fec0bf74ea6ae63e23d574e285712a9da8222532",
+    "scripts/test_local_process_save_dialog.py": "881830bc6c738b9f205e3321bedb523a346c64f7c3b221fa91d2eaefdedb1f55",
+    "scripts/test_preset_device_selection.py": "c0abae56d1b38192885e8cbb7bdd877b2950875d73c47dc38e5305562b24264f",
+    "scripts/test_save_dialog_radio_reentry.py": "42f9adbd73ff867062b55b729abc04e4c946e675d32f5c2d311714b950bdae45",
+    "src/libslic3r/Preset.hpp": "49b7181c4ae12b1cca17d826dc46ae9a09476895cb78f6e25371e08265b2a5cc",
+    "src/slic3r/GUI/DeviceCore/DevManager.cpp": "3386f8750625b06c8e34e3fc3c28df47916929a0d364765b6639ef194239dbda",
+    "src/slic3r/GUI/DeviceCore/DevManager.h": "da08abdb3c6b22f48d032c1f23f5f6cd15003f4c679b23b7a5aaa0b84c6dc8ba",
+    "src/slic3r/GUI/GUI_App.cpp": "3829c3d3c1d3aa6fb833f58b6da5ef5ce10df21ca163ee180856b083ec79c0b9",
+    "src/slic3r/GUI/Monitor.cpp": "b2e7b41b068b86513bbd475bdd120a3517c98f5575de1b25efc9bb01cd1d2579",
+    "src/slic3r/GUI/Monitor.hpp": "88115c8cee20b4ab82dca941173d5dbf30a45ed6a2f03951ca9fa799cb5f07ff",
+    "src/slic3r/GUI/SavePresetDialog.cpp": "2ec13a47e0fd656aafbf76ac761ef4fb46a14335e3c79e2d68170f8f5d56fc7b",
+    "src/slic3r/GUI/SavePresetDialog.hpp": "b960416cd1eb98f782cee0907ae4906626cc8126a7ef6c08577fdd17adb7d4a1",
+    "tests/libslic3r/test_preset_bundle_loading.cpp": "42f354b53a7146ea2ae6877511c9e7a72dc16468fb66ea10ebaa6276bf363e04"
   },
   "external_tools": {
     "uv": {
@@ -290,6 +314,16 @@
       "gui_results_sha256": "7af3daeae60fc53c8602a00861159915fe2dd39186fbc20b61f8d30c0a2da458",
       "scope": "Keep shared Calibration tab available for non-Bambu FFF profiles; guard native reinsertion to avoid duplicates. General contour/XY access only; existing device wizard/capability and device/plugin routing logic unchanged.",
       "qualification": "Focused independent source/build/evidence approval, zero must-fix. Actual-show_device synthetic boundary:512scenarios/2560transitions pass; unchanged baseline640failed checks exit42. Fresh MainFrame/no-PCH compilation and verified combined infill/100x2 relink, not full fresh dependency rebuild. Separate offline stock-Prusa GUI panels/model/Prusa-Bambu-Prusa/menu checks pass; no independent GUI replay. Agents-enabled/multi-device/connected-device/cross-platform GUI,physical print and Apply remain unqualified."
+    },
+    {
+      "id": "ORCA-OLYMPUS-PRESET-DEVICE-FIX-R4",
+      "base_commit": "e7ab9a5db87df329e2426bdb8620732fa072bdfa",
+      "patch_sha256": "11a6beba23452f5bbd5cb7d50a02f21cfc5731b3c31ada682669594471a0eca5",
+      "review_md_sha256": "88980dc7518901c520b4035a6f9c7aaa8edd45640c31b21581ed147a7153391d",
+      "review_json_sha256": "efd1cfc44ede8d1525a4d5932e85df98ef755e7a433b4205d96c000557357916",
+      "gui_results_sha256": "0654b8512cd133045e61f064d9953c0e9cc79d35a6c580ff0d11ef762c578358",
+      "scope": "Keep local process bundles editable with separate canonical identities behind shared friendly names; save/detach/project validation and local cloud isolation; opt-in exact preset-to-device links with stale automatic callback rejection and manual-view preservation.",
+      "qualification": "Independent focused source review, zero must-fix. Native core3cases/38assertions; independently expanded device callbacks20cases/47assertions; save acceptance4cases/12assertions; radio7cases/21assertions, recursion/order controls fail as expected. Fully rebuilt298affected app consumers; R4 one-object relink with pinned unchanged inputs. Separate disposable save/project/restart/read-only/nozzle/calculator and offline synthetic Moonraker link/manual/restart/unlink observations passed. No independent GUI replay, actual Bambu/Moonraker hardware, real filament/cloud sync, cross-platform or printer control qualification. Earlier save-dialog crash and R3 review ordering gap retained and resolved in R4."
     }
   ]
 }

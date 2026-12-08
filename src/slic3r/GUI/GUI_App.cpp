@@ -4024,6 +4024,8 @@ void GUI_App::switch_printer_agent()
 
     // The factory caches agents per ID, so an identical pointer means the agent type is unchanged.
     if (m_agent->get_printer_agent() == new_printer_agent) {
+        if (m_device_manager && m_device_manager->select_preset_device())
+            return;
         // Orca: the agent type is unchanged (e.g. switching between two Moonraker/Klipper
         // printer presets), so the selected machine and the agent's cached device_info still
         // point at the previously active printer preset. Re-select the machine when the new
@@ -4051,6 +4053,9 @@ void GUI_App::switch_printer_agent()
 
     // Start discovery so Python agents can populate the device list via SSDP callback
     m_agent->start_discovery(true, false);
+
+    if (m_device_manager && m_device_manager->select_preset_device())
+        return;
 
     // Auto-switch MachineObject (new agent has empty device_info, so always re-select)
     select_machine(effective_agent_id);
@@ -4123,10 +4128,10 @@ void GUI_App::select_machine(const std::string& agent_id)
     }
     existing->local_use_ssl = boost::istarts_with(print_host, "https://");
 
-    // Use MonitorPanel::select_machine() to trigger full selection flow
+    // Queue an automatic selection with its preset/agent context, so stale requests cannot win.
     // This reuses existing logic for machine switching (UI updates, callbacks, etc.)
     if (mainframe && mainframe->m_monitor) {
-        mainframe->m_monitor->select_machine(dev_id);
+        mainframe->m_monitor->select_machine_for_preset(dev_id, preset.name, agent_id);
         BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << ": triggered select_machine for dev_id=" << dev_id;
     } else {
         // Fallback if MonitorPanel not available

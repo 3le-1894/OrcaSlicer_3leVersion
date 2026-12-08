@@ -52,7 +52,7 @@ class SavePresetDialog : public DPIDialog
 
         bool            is_valid()      const { return m_valid_type != NoValid; }
         Preset::Type    type()          const { return m_type; }
-        std::string     preset_name()   const { return m_preset_name; }
+        std::string     preset_name()   const { return m_presets->resolve_save_name(m_preset_name, m_detach, m_save_to_project); }
         //BBS: add project embedded preset relate logic
         bool save_to_project() const { return m_save_to_project; }
 
@@ -100,7 +100,7 @@ public:
     std::string get_name();
     std::string get_name(Preset::Type type);
     void input_name_from_other(std::string new_preset_name);
-    void confirm_from_other();
+    bool confirm_from_other();
 
     bool enable_ok_btn() const;
     void add_info_for_edit_ph_printer(wxBoxSizer *sizer);
