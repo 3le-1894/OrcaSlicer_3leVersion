@@ -2203,15 +2203,18 @@ void GUI_App::init_networking_callbacks()
                     if (obj) {
 
                         if (obj->is_lan_mode_printer()) {
+                            // SDK notifications are queued. A previous printer's success/loss
+                            // must not send requests or disconnect the newly selected printer.
+                            if (m_device_manager->selected_machine != dev_id) {
+                                obj->set_lan_mode_connection_state(false);
+                                return;
+                            }
                             if (state == ConnectStatus::ConnectStatusOk) {
                                 obj->command_request_push_all(true);
                                 obj->command_get_version();
                                 event.SetInt(0);
                                 event.SetString(obj->get_dev_id());
                             } else if (state == ConnectStatus::ConnectStatusFailed) {
-                                // Orca: only update status if same device id
-                                if (m_device_manager->selected_machine != dev_id) return;
-
                                 m_device_manager->set_selected_machine("", msg == "5");
                                 wxString text;
                                 if (msg == "5") {

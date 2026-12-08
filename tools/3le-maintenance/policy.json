@@ -125,7 +125,8 @@
     "tests/libslic3r/test_preset_bundle_loading.cpp",
     "src/OrcaSlicer.cpp",
     "tests/fff_print/test_multifilament.cpp",
-    "tests/libslic3r/test_config_variant_expansion.cpp"
+    "tests/libslic3r/test_config_variant_expansion.cpp",
+    "scripts/test_lan_connection_callbacks.py"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
@@ -229,9 +230,9 @@
     "scripts/test_preset_device_selection.py": "c0abae56d1b38192885e8cbb7bdd877b2950875d73c47dc38e5305562b24264f",
     "scripts/test_save_dialog_radio_reentry.py": "42f9adbd73ff867062b55b729abc04e4c946e675d32f5c2d311714b950bdae45",
     "src/libslic3r/Preset.hpp": "49b7181c4ae12b1cca17d826dc46ae9a09476895cb78f6e25371e08265b2a5cc",
-    "src/slic3r/GUI/DeviceCore/DevManager.cpp": "3386f8750625b06c8e34e3fc3c28df47916929a0d364765b6639ef194239dbda",
+    "src/slic3r/GUI/DeviceCore/DevManager.cpp": "2c5c990b2c6be9aa424292bf78093d418357f91b882bcf3087244a2cb74f7d1f",
     "src/slic3r/GUI/DeviceCore/DevManager.h": "da08abdb3c6b22f48d032c1f23f5f6cd15003f4c679b23b7a5aaa0b84c6dc8ba",
-    "src/slic3r/GUI/GUI_App.cpp": "3829c3d3c1d3aa6fb833f58b6da5ef5ce10df21ca163ee180856b083ec79c0b9",
+    "src/slic3r/GUI/GUI_App.cpp": "f2f2dd601fe27d3c22cd9ed1ba29a11435120715ade437929f1e78675071fab5",
     "src/slic3r/GUI/Monitor.cpp": "b2e7b41b068b86513bbd475bdd120a3517c98f5575de1b25efc9bb01cd1d2579",
     "src/slic3r/GUI/Monitor.hpp": "88115c8cee20b4ab82dca941173d5dbf30a45ed6a2f03951ca9fa799cb5f07ff",
     "src/slic3r/GUI/SavePresetDialog.cpp": "2ec13a47e0fd656aafbf76ac761ef4fb46a14335e3c79e2d68170f8f5d56fc7b",
@@ -240,7 +241,8 @@
     "src/OrcaSlicer.cpp": "0caae1e8bdd85a891384cf9f0ad25affc32e6d80caabe1681ceecde6c10f3f81",
     "tests/fff_print/test_multifilament.cpp": "cb7e995c097e067bcd06beb86195aca82e07057fa746418e19338b8adba0b4a1",
     "tests/libslic3r/test_config_variant_expansion.cpp": "ca96923f954b1cb9bec194ac173e54eed4e966c77b61d0605163c76519798ae1",
-    "tools/3le-maintenance/README.md": "00a1b35f61a10a272c9a8b294b6a1c251138cc959a787768727050fd54c5ca67"
+    "tools/3le-maintenance/README.md": "99441062ab50ec05d44422d21169e8ca44cfed2d47d376100bc7095a703ed078",
+    "scripts/test_lan_connection_callbacks.py": "4739eb9ef20f1973d8a26cf94e1516c58ca08651e20f655979c3f4c6dd2359fa"
   },
   "external_tools": {
     "uv": {
@@ -345,6 +347,19 @@
       "scope": "Repair only short nonempty all-Direct-Drive-Standard legacy filament columns with known count and explicit owners1..N at final CLI FFF merge; preserve owner/physical-extruder identity guards and explicit variant layouts.",
       "qualification": "Independent source/CLI evidence review: no actionable findings. Native596assertions/23cases; baseline-callsite control fails as expected. Actual CLI22baseline/candidate runs;11successful exports independently checked for separate20/2MVS andplaceholder2. Full exported configurations equal for5unchangedpairs; repaired saved-project equalscompletebaseline. Fresh CLI translation unit and actual application link with qualified candidate core and pinned unchanged GUI/dependencies. No GUI/cross-platform/hardware qualification.",
       "known_limitation": "--uptodate + missing custom presets + short legacy variant table still rejects filament2 in both (CLI-100/process156); full upstream parity not claimed. Existing update-producer owner regeneration remains in both; no universal malformed-import rejection claim."
+    },
+    {
+      "id": "ORCA-LAN-SWITCH-GUARD-R2",
+      "base_commit": "8060d1a2a924b36bf2a78db58ee932628d3f597b",
+      "patch_sha256": "112c3519c1cf2e8495ebe870bd183ac1160969d7bfa80dc15368a39abfd212b2",
+      "source_manifest_sha256": "9dd8f467ffb69092a429f1ba076b93beb8072de9fe83ae8aeacc76f780a4747e",
+      "review_md_sha256": "2e62d3af7e732f01ddb618a7cebd0a46048b63a3f1548c47c015681f3681d979",
+      "review_json_sha256": "b43a162cb4a9cf0b3c945f340039d6cb8c282b61728a768514420063c71eeebc",
+      "candidate_binary_sha256": "2e06d26f8f8609831a3ed7f062d5edaac7a96ea213b248df89f9c029fc14f8c0",
+      "gui_results_sha256": "de24bd20b918fedbebf3e8f82ff035202c156133d43a72f2de935310d2d72c77",
+      "scope": "Suppress queued LAN results for a previously selected device while clearing only its pending flag; retain same-device connected LAN clients after pending clears. Preserve current/cloud/shutdown/identity and disconnected retry behavior.",
+      "qualification": "Independent R2 source review zero must-fix; actual-body20cases/78assertions, independent23/73 and27/105 pass, preserved R1 control fails4 cleanup cases; prior selection18/42. Two fresh whole GUI TUs and full isolated application relink with129 pinned unchanged qualified inputs, no dependency rebuild. Separate offline copied-profile switches/slices/calculator/cold-restart/toy-project checks pass; both normal exit0. No independent GUI replay.",
+      "known_limitation": "No proven remedy for captured vendor SDK SIGSEGV or online blank calculator; bootstrap unchanged. Device-ID ABA/SDK lifetime and real LAN recency-health heuristic remain. First temporary G-code permission wait timed out; file permission plus one Refresh recovered, new path after restart repeated this interaction. No unattended/cross-platform/hardware qualification."
     }
   ]
 }

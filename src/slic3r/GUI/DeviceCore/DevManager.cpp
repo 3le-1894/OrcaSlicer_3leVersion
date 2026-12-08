@@ -611,7 +611,9 @@ namespace Slic3r
                 // networking here can race the plugin's completed file transfer.
                 else
                 {
-                    if (it->second->get_lan_mode_connection_state() && it->second->is_connected()) {
+                    // The LAN pending flag is cleared by the success callback. An already
+                    // connected printer remains healthy regardless of that transient flag.
+                    if (it->second->is_connected()) {
                         BOOST_LOG_TRIVIAL(info) << "set_selected_machine: same connected lan machine, dev_id =" << dev_id
                             << ", keeping connection";
                         if (remember_selection)
