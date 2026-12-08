@@ -600,3 +600,57 @@ TEST_CASE("update_values_from_multi_to_multi_2 sizes the destination row to the 
         CHECK(object_config.update_values_from_multi_to_multi_2(src_variants, {}, dst, keys) == -1);
     }
 }
+
+
+TEST_CASE("Legacy sequential Standard columns are completed without changing filament settings", "[Config][FilamentColumns]")
+{
+    const int count = GENERATE(2, 3);
+    DynamicPrintConfig config;
+    config.option<ConfigOptionInts>("filament_self_index", true)->values = count == 2 ? std::vector<int>{1, 2} : std::vector<int>{1, 2, 3};
+    config.option<ConfigOptionStrings>("filament_extruder_variant", true)->values = std::vector<std::string>(count - 1, "Direct Drive Standard");
+    config.option<ConfigOptionFloats>("filament_max_volumetric_speed", true)->values = {20., 2., 5.};
+    config.option<ConfigOptionStrings>("filament_settings_id", true)->values = {"custom_a", "custom_b", "custom_c"};
+    const DynamicPrintConfig before(config);
+    ensure_filament_variant_columns(config, size_t(count));
+    CHECK(config.diff(before) == t_config_option_keys{"filament_extruder_variant"});
+    CHECK(config.option<ConfigOptionStrings>("filament_extruder_variant")->values == std::vector<std::string>(count, "Direct Drive Standard"));
+    const DynamicPrintConfig repaired(config);
+    ensure_filament_variant_columns(config, size_t(count));
+    CHECK(config.diff(repaired).empty());
+}
+
+TEST_CASE("Legacy column repair leaves ambiguous or explicit identity metadata untouched", "[Config][FilamentColumns]")
+{
+    const int scenario = GENERATE(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21);
+    CAPTURE(scenario);
+    DynamicPrintConfig config;
+    size_t count = 3;
+    config.option<ConfigOptionInts>("filament_self_index", true)->values = {1, 2, 3};
+    config.option<ConfigOptionStrings>("filament_extruder_variant", true)->values = {"Direct Drive Standard"};
+    if (scenario == 0) config.erase("filament_self_index");
+    if (scenario == 1) config.option<ConfigOptionInts>("filament_self_index")->values = {};
+    if (scenario == 2) config.option<ConfigOptionInts>("filament_self_index")->values = {1, 2};
+    if (scenario == 3) config.option<ConfigOptionInts>("filament_self_index")->values = {1, 1, 2};
+    if (scenario == 4) config.option<ConfigOptionInts>("filament_self_index")->values = {1, 0, 3};
+    if (scenario == 5) config.option<ConfigOptionInts>("filament_self_index")->values = {1, -2, 3};
+    if (scenario == 6) config.option<ConfigOptionInts>("filament_self_index")->values = {2, 1, 3};
+    if (scenario == 7) config.option<ConfigOptionInts>("filament_self_index")->values = {1, 2, 4};
+    if (scenario == 8) config.option<ConfigOptionInts>("filament_self_index")->values = {1, 1, 2, 3};
+    if (scenario == 9) config.erase("filament_extruder_variant");
+    if (scenario == 10) config.option<ConfigOptionStrings>("filament_extruder_variant")->values = {};
+    if (scenario == 11) config.option<ConfigOptionStrings>("filament_extruder_variant")->values = {""};
+    if (scenario == 12) config.option<ConfigOptionStrings>("filament_extruder_variant")->values = {"unknown"};
+    if (scenario == 13) config.option<ConfigOptionStrings>("filament_extruder_variant")->values = {"Direct Drive High Flow"};
+    if (scenario == 14) config.option<ConfigOptionStrings>("filament_extruder_variant")->values = {"Bowden Standard"};
+    if (scenario == 15) config.option<ConfigOptionStrings>("filament_extruder_variant")->values = {"Direct Drive Standard", "Direct Drive High Flow"};
+    if (scenario == 16) config.option<ConfigOptionStrings>("filament_extruder_variant")->values = {"Direct Drive Standard", "Bowden Standard"};
+    if (scenario == 17) config.option<ConfigOptionStrings>("filament_extruder_variant")->values = {"Direct Drive Standard", "Direct Drive Standard", "Direct Drive Standard"};
+    if (scenario == 18) config.option<ConfigOptionStrings>("filament_extruder_variant")->values = std::vector<std::string>(4, "Direct Drive Standard");
+    if (scenario == 19) count = 0;
+    if (scenario == 20) { count = 1; config.option<ConfigOptionInts>("filament_self_index")->values = {1}; }
+    if (scenario == 21) config.option<ConfigOptionInts>("filament_self_index")->values = {1, 2, 3, 4};
+    const DynamicPrintConfig before(config);
+    ensure_filament_variant_columns(config, count);
+    CHECK(config.diff(before).empty());
+    CHECK(before.diff(config).empty());
+}

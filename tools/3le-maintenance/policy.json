@@ -122,7 +122,10 @@
     "src/slic3r/GUI/Monitor.hpp",
     "src/slic3r/GUI/SavePresetDialog.cpp",
     "src/slic3r/GUI/SavePresetDialog.hpp",
-    "tests/libslic3r/test_preset_bundle_loading.cpp"
+    "tests/libslic3r/test_preset_bundle_loading.cpp",
+    "src/OrcaSlicer.cpp",
+    "tests/fff_print/test_multifilament.cpp",
+    "tests/libslic3r/test_config_variant_expansion.cpp"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
@@ -178,7 +181,7 @@
     "src/libslic3r/GCode.cpp": "eb2b9a55a7fb9518cb834dd197d486c04c4efe1b576580e29195b74938f7cc74",
     "src/libslic3r/GCode/ToolOrdering.cpp": "46d23fceda0c4775c56e26c9de36ea8ee11af548c70a01816b365f82cf4aebc0",
     "src/libslic3r/PrintApply.cpp": "e4723455353804cc718522c3fdb1ac71b24ac6773ca437b57a66d3a3cbc37cf4",
-    "src/libslic3r/PrintConfig.hpp": "7667c939d04d43739f24bfcaec748e9ec29b57180d84b580defde70d54626348",
+    "src/libslic3r/PrintConfig.hpp": "14983e33b010d5567d5e9ff44d6d08113a1892af5f547c0dc2c11adbb37a68aa",
     "src/libslic3r/calib.cpp": "fcb8366e9cef527f30a99d2ec945ed500e7cf801fbed5d2914e5402978f8c2f1",
     "src/libslic3r/calib.hpp": "201033855733a033b464eddeb178c002ba1260c8e7c5ddd1d33447756965ac77",
     "src/slic3r/GUI/CalibrationPanel.cpp": "496df97f0b558da64c92306b7d3ca6f55b8e00105c99f21b896a9f0951e80f93",
@@ -212,7 +215,7 @@
     "src/libslic3r/Fill/FillRectilinear.cpp": "e25143de056a573ecc4c40aa2675605115be4473b5957e2c1e260047de1fccf0",
     "src/libslic3r/Preset.cpp": "4c92d572fe6437046dfcfb2a0239ae03526f655f7865f899b091c28baf5403f3",
     "src/libslic3r/Print.cpp": "7552165bce7eeecee57b4f5ada02946ad0962162d78279401670f7ee686f7162",
-    "src/libslic3r/PrintConfig.cpp": "7e2c51071f38c9c583ae6ae67499f2b493f4a37c82dbd915924cf145facfc5fc",
+    "src/libslic3r/PrintConfig.cpp": "16941c24e463c285fd054012725b120768fdead70b35aab2c1a205aac9054279",
     "src/libslic3r/PrintObject.cpp": "aa6755109ec0e7afbfcb560fc2dfa2f02c73a6c77d2bd17d0f76c6fb8ee3f9b6",
     "src/slic3r/GUI/ConfigManipulation.cpp": "aac0d6562f16416e600916969339e4e1300b52d77f2ed03e4895b2ae7ae3e2cb",
     "src/slic3r/GUI/GUI_Factories.cpp": "d67ff9e0ffa730bc3b3d4e451b460e15e85876e873d53899d335e749bcacdcdd",
@@ -233,7 +236,11 @@
     "src/slic3r/GUI/Monitor.hpp": "88115c8cee20b4ab82dca941173d5dbf30a45ed6a2f03951ca9fa799cb5f07ff",
     "src/slic3r/GUI/SavePresetDialog.cpp": "2ec13a47e0fd656aafbf76ac761ef4fb46a14335e3c79e2d68170f8f5d56fc7b",
     "src/slic3r/GUI/SavePresetDialog.hpp": "b960416cd1eb98f782cee0907ae4906626cc8126a7ef6c08577fdd17adb7d4a1",
-    "tests/libslic3r/test_preset_bundle_loading.cpp": "42f354b53a7146ea2ae6877511c9e7a72dc16468fb66ea10ebaa6276bf363e04"
+    "tests/libslic3r/test_preset_bundle_loading.cpp": "42f354b53a7146ea2ae6877511c9e7a72dc16468fb66ea10ebaa6276bf363e04",
+    "src/OrcaSlicer.cpp": "0caae1e8bdd85a891384cf9f0ad25affc32e6d80caabe1681ceecde6c10f3f81",
+    "tests/fff_print/test_multifilament.cpp": "cb7e995c097e067bcd06beb86195aca82e07057fa746418e19338b8adba0b4a1",
+    "tests/libslic3r/test_config_variant_expansion.cpp": "ca96923f954b1cb9bec194ac173e54eed4e966c77b61d0605163c76519798ae1",
+    "tools/3le-maintenance/README.md": "00a1b35f61a10a272c9a8b294b6a1c251138cc959a787768727050fd54c5ca67"
   },
   "external_tools": {
     "uv": {
@@ -324,6 +331,20 @@
       "gui_results_sha256": "0654b8512cd133045e61f064d9953c0e9cc79d35a6c580ff0d11ef762c578358",
       "scope": "Keep local process bundles editable with separate canonical identities behind shared friendly names; save/detach/project validation and local cloud isolation; opt-in exact preset-to-device links with stale automatic callback rejection and manual-view preservation.",
       "qualification": "Independent focused source review, zero must-fix. Native core3cases/38assertions; independently expanded device callbacks20cases/47assertions; save acceptance4cases/12assertions; radio7cases/21assertions, recursion/order controls fail as expected. Fully rebuilt298affected app consumers; R4 one-object relink with pinned unchanged inputs. Separate disposable save/project/restart/read-only/nozzle/calculator and offline synthetic Moonraker link/manual/restart/unlink observations passed. No independent GUI replay, actual Bambu/Moonraker hardware, real filament/cloud sync, cross-platform or printer control qualification. Earlier save-dialog crash and R3 review ordering gap retained and resolved in R4."
+    },
+    {
+      "id": "ORCA-FILAMENT-COLUMNS-FIX-R1",
+      "base_commit": "1b6cf384eb0228b39dd13ae53bd38e7039875d46",
+      "patch_sha256": "91ee4f71dc723df3d237a3e365abd013d2e42c7ab1dd93ce8d97c4c55fdfeec9",
+      "review_md_sha256": "6330e2b496cd18dae5dda84c2d413b08b5f7adc2efd388f617d08d5ed781e6a9",
+      "review_json_sha256": "537491edb677320b8d4a326973a5b482e2fc003b596b5e3b35307ae7efec06ab",
+      "cli_review_md_sha256": "b988b37d27ae079ef5fee826a0c88589e8545079530dbac910352e728d378de6",
+      "cli_review_json_sha256": "c8f7b0bb186cdc35b74d6a7a7de9cecbada2716d0518b0a2b0725c689944674a",
+      "cli_results_sha256": "ad77c10a91e51c5affeee791cff3e41d969559b67269e64a838bb88edd701893",
+      "candidate_binary_sha256": "5498a918bb704a54416132922784f77ecca1c8a023e62ec866847618560bf134",
+      "scope": "Repair only short nonempty all-Direct-Drive-Standard legacy filament columns with known count and explicit owners1..N at final CLI FFF merge; preserve owner/physical-extruder identity guards and explicit variant layouts.",
+      "qualification": "Independent source/CLI evidence review: no actionable findings. Native596assertions/23cases; baseline-callsite control fails as expected. Actual CLI22baseline/candidate runs;11successful exports independently checked for separate20/2MVS andplaceholder2. Full exported configurations equal for5unchangedpairs; repaired saved-project equalscompletebaseline. Fresh CLI translation unit and actual application link with qualified candidate core and pinned unchanged GUI/dependencies. No GUI/cross-platform/hardware qualification.",
+      "known_limitation": "--uptodate + missing custom presets + short legacy variant table still rejects filament2 in both (CLI-100/process156); full upstream parity not claimed. Existing update-producer owner regeneration remains in both; no universal malformed-import rejection claim."
     }
   ]
 }

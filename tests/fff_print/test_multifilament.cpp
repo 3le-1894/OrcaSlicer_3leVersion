@@ -1131,3 +1131,131 @@ TEST_CASE("Apply replays dynamic slots with the same filament fallback policy", 
         CHECK_THAT(print.config().pressure_advance.get_at(index), Catch::Matchers::WithinAbs(.043, 1e-9));
     }
 }
+
+
+namespace {
+// Mirror the CLI's post-default-merge boundary so this regression builds in the ordinary FFF suite.
+// The focused runner checks this body against the production block and removes only its new call
+// for the negative control. It does not substitute the slicing or G-code implementation.
+void legacy_column_cli_config(DynamicPrintConfig &m_print_config, int filament_count)
+{
+    FullPrintConfig fff_print_config;
+        fff_print_config.apply(m_print_config, true);
+        m_print_config.apply(fff_print_config, true);
+        if (filament_count > 0)
+            ensure_filament_variant_columns(m_print_config, size_t(filament_count));
+        //ORCA: an option no preset or project defines has just come in as its single default value, and a
+        //      command line override may hold one value per filament.
+        normalize_filament_values_to_variants(m_print_config);
+}
+} // namespace
+
+// Peak volumetric flow in mm3/s of each tool's straight wall moves over 1 mm (needs gcode_comments).
+static std::map<int, double> legacy_column_peak_wall_flow(const std::string& gcode, const DynamicPrintConfig& config)
+{
+    const auto*           diameters = config.option<ConfigOptionFloats>("filament_diameter");
+    REQUIRE(diameters != nullptr);
+    std::map<int, double> peak_flow;
+    int                   tool = 0;
+    bool                  wall = false;
+    GCodeReader           reader;
+    reader.apply_config(config); // dist_E() needs the E mode the G-code was written in
+    reader.parse_buffer(gcode, [&](GCodeReader& self, const GCodeReader::GCodeLine& line) {
+        const std::string cmd(line.cmd());
+        if (cmd.size() >= 2 && cmd[0] == 'T' && std::isdigit((unsigned char) cmd[1])) {
+            const int selected = std::stoi(cmd.substr(1));
+            // A tool number at or above the filament count is a marker (Bambu's T255, T1000), not a tool.
+            if (selected < (int) diameters->size()) {
+                tool = selected;
+                wall = false; // the marker before a tool change belongs to the old tool
+            }
+            return;
+        }
+        const std::string_view comment = line.comment();
+        if (comment.find("LAYER_CHANGE") != std::string_view::npos || comment.find("CHANGE_LAYER") != std::string_view::npos)
+            wall = false; // the marker before a layer change belongs to the old layer
+        if (comment.find("FEATURE:") != std::string_view::npos || comment.find("TYPE:") != std::string_view::npos)
+            wall = comment.find("Outer wall") != std::string_view::npos || comment.find("Inner wall") != std::string_view::npos;
+        // dist_XY() measures the chord, so only G1 gives a true length. E is written to a few
+        // decimals, so a short segment's flow is mostly rounding error.
+        if (!wall || !line.cmd_is("G1") || line.dist_E(self) <= 0 || line.dist_XY(self) < 1.0)
+            return;
+        const double diameter      = diameters->get_at(tool);
+        const double filament_area = 0.25 * PI * diameter * diameter;
+        const double flow          = line.dist_E(self) * filament_area / line.dist_XY(self) * line.new_F(self) / 60.0;
+        peak_flow[tool]            = std::max(peak_flow[tool], flow);
+    });
+    return peak_flow;
+}
+
+
+namespace {
+DynamicPrintConfig legacy_column_fixture(bool complete_columns)
+{
+    auto config = multifilament_config(2, {
+        {"filament_settings_id", "legacy_custom_a;legacy_custom_b"},
+        {"filament_max_volumetric_speed", "20,2"},
+        {"filament_self_index", "1,2"},
+        {"filament_extruder_variant", "Direct Drive Standard"},
+        {"layer_height", "0.2"}, {"wall_loops", 2},
+        {"outer_wall_line_width", "0.42"}, {"inner_wall_line_width", "0.42"},
+        {"inner_wall_speed", "200"}, {"outer_wall_speed", "200"},
+        {"enable_overhang_speed", 0}, {"slow_down_for_layer_cooling", 0},
+        {"slow_down_layers", 0}, {"skirt_loops", 0}, {"brim_type", "no_brim"},
+        {"machine_start_gcode", "; filament 2 cap {filament_max_volumetric_speed[1]}"},
+    });
+    if (complete_columns)
+        config.option<ConfigOptionStrings>("filament_extruder_variant", true)->values =
+            {"Direct Drive Standard", "Direct Drive Standard"};
+    return config;
+}
+std::string legacy_column_slice(const DynamicPrintConfig& config)
+{
+    return slice_with_object_overrides({make_cube(20.,20.,4.),make_cube(20.,20.,4.)}, config,
+        {{{"extruder",1}},{{"extruder",2}}});
+}
+void check_legacy_column_flow(const std::string& gcode, const DynamicPrintConfig& config)
+{
+    const auto flow = legacy_column_peak_wall_flow(gcode,config);
+    REQUIRE(flow.count(0)==1);
+    REQUIRE(flow.count(1)==1);
+    UNSCOPED_INFO("filament 1 peak "<<flow.at(0)<<"; filament 2 peak "<<flow.at(1)<<" mm3/s");
+    std::cout<<"FILAMENT_FLOW tool0="<<flow.at(0)<<" tool1="<<flow.at(1)<<"\n";
+    CHECK(flow.at(0)>10.0);
+    CHECK_THAT(flow.at(1),Catch::Matchers::WithinRel(2.0,0.01));
+    const std::string tag="; filament 2 cap ";const auto at=gcode.find(tag);
+    REQUIRE(at!=std::string::npos);
+    CHECK_THAT(std::stod(gcode.substr(at+tag.size())),Catch::Matchers::WithinRel(2.0,0.01));
+}
+}
+TEST_CASE("Legacy per-filament settings slice with independent flow limits", "[MultiFilament][FilamentColumnsRepro]")
+{
+    auto config=legacy_column_fixture(false);
+    REQUIRE(config.option<ConfigOptionInts>("filament_self_index")->values==std::vector<int>{1,2});
+    REQUIRE(config.option<ConfigOptionStrings>("filament_extruder_variant")->size()==1);
+    legacy_column_cli_config(config, 2);
+    check_legacy_column_flow(legacy_column_slice(config),config);
+}
+TEST_CASE("Complete per-filament columns keep independent flow limits", "[MultiFilament][FilamentColumnsControl]")
+{
+    auto config=legacy_column_fixture(true);
+    REQUIRE(config.option<ConfigOptionStrings>("filament_extruder_variant")->size()==2);
+    legacy_column_cli_config(config, 2);
+    check_legacy_column_flow(legacy_column_slice(config),config);
+}
+TEST_CASE("A short legacy variant list is rejected without silently borrowing settings", "[MultiFilament][FilamentColumnsCharacterization]")
+{
+    const auto config=legacy_column_fixture(false);
+    CHECK_THROWS_AS(legacy_column_slice(config),SlicingError);
+}
+
+TEST_CASE("Legacy column repair cannot turn Direct Drive metadata into Bowden identity", "[MultiFilament][FilamentColumnsIdentity]")
+{
+    auto config = legacy_column_fixture(false);
+    config.option<ConfigOptionEnumsGeneric>("extruder_type", true)->values = {etBowden};
+    config.option<ConfigOptionStrings>("extruder_variant_list", true)->values = {"Bowden Standard"};
+    config.option<ConfigOptionStrings>("printer_extruder_variant", true)->values = {"Bowden Standard"};
+    legacy_column_cli_config(config, 2);
+    REQUIRE(config.option<ConfigOptionStrings>("filament_extruder_variant")->size() == 2);
+    CHECK_THROWS_AS(legacy_column_slice(config), SlicingError);
+}

@@ -10791,6 +10791,26 @@ void normalize_filament_values_to_variants(DynamicPrintConfig &config)
 }
 
 
+void ensure_filament_variant_columns(DynamicPrintConfig &config, size_t filament_count)
+{
+    const auto *owners = config.option<ConfigOptionInts>("filament_self_index");
+    auto *variants = config.option<ConfigOptionStrings>("filament_extruder_variant");
+    if (filament_count < 2 || owners == nullptr || owners->size() != filament_count ||
+        variants == nullptr || variants->empty() || variants->size() >= filament_count)
+        return;
+    for (size_t filament = 0; filament < filament_count; ++filament)
+        if (owners->values[filament] <= 0 || size_t(owners->values[filament]) != filament + 1)
+            return;
+    // Unlike the general upstream expansion, do not infer Standard columns from explicit High Flow,
+    // Bowden, unknown or mixed metadata. Physical-extruder compatibility is still checked downstream.
+    const std::string standard = get_extruder_variant_string(etDirectDrive, nvtStandard);
+    if (std::any_of(variants->values.begin(), variants->values.end(),
+                    [&standard](const std::string &variant) { return variant != standard; }))
+        return;
+    variants->values.resize(filament_count, standard);
+}
+
+
 //used for object/region config
 //use the smallest of multiple to single
 /*int DynamicPrintConfig::update_values_from_multi_to_single_2(std::set<std::string>& key_set)
