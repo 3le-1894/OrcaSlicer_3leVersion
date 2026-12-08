@@ -1,3 +1,15 @@
+# Current maintenance source update — non-Bambu Calibration tab, December 7, 2026
+
+The exact independently reviewed two-file candidate is integrated on top of `84cd875947061ecca67246a7ed60692d46b4aa90`. Patch SHA256: `70d89a394d8393907a2087911c7639961de46e355afdf2d65500e888ffc06e02`. Switching to the web Device view now retains the shared Calibration tab, and switching back to a native Bambu view does not insert it twice. The tab stays after Project and before plugin pages. Contour Compensation and XY Shrinkage / Skew remain available to non-Bambu FFF profiles. Existing device wizards, capability/disconnection checks, Device routing, multi-device behavior and plugin relayout are unchanged. A selected non-Bambu preset is not a device-permission boundary; the existing panel can restore selected-device metadata when shown.
+
+The focused independent review found no must-fix issues. It verified exact source/evidence/build bindings and independently replayed private copies of the actual-function fixture: 512 scenarios / 2,560 transitions pass; unchanged baseline produces 640 expected failures. A fresh MainFrame compilation without an old PCH and relink against the verified combined infill/100×2 runtime passed. This is a targeted compile/relink, not a full dependency rebuild. Athena's separate disposable offline stock-Prusa GUI checks observed both general panels, the actual 100×2 model loader, Prusa→Bambu→Prusa tab retention, and the XY menu shortcut; the application exited 0. Recorded screenshots were reviewed, without independent GUI replay. Real printer-agents-enabled/multi-device GUI/backend, connected-device effects, cross-platform rendering, Apply actions and physical printing remain unqualified. See `tests/manual_calibration_tab_visibility.md` for the full checklist.
+
+`policy.json` adds only the two reviewed file pins/tracking and their review/GUI provenance. All previous pins, ancestry/root/branch/clean-commit, dependency/tool, packaging and rollback controls remain. The actual clean-source gate must reject this staged/uncommitted preparation; its positive check belongs to the later commit stage. Reviewed native/GUI evidence is reused for byte-identical source. The prior combined infill/100×2 runtime was separately built, installed and owner-confirmed; those completed stages supersede the older pending descriptions below. This new visibility fix is not installed by source integration.
+
+No commit, push, new build, runtime/updater/profile/quote change, companion restart or printer action is part of this stage. Historical notes below retain the facts and limits of their original stages.
+
+---
+
 # Current maintenance source update — sparse infill strategy, December 7, 2026
 
 The reviewed 17-file sparse-infill candidate is integrated on top of Calistar commit `9de1f8b4683341a2171d328f4e5027609da8b0e1`. Its exact patch SHA256 is `8f2ba79de8e668fe15db9f53e58cf95483797d175a1f973143c440a0aa44a2eb`, originally qualified at `d23fbe8cbb407272eeeed1378db946cf221a15b3`. All 17 integrated files retain the tested/reviewed bytes; intervening Calistar files are disjoint and preserved.

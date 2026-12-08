@@ -1488,11 +1488,14 @@ void MainFrame::show_device(bool should_use_native) {
             m_calibration = new CalibrationPanel(m_tabpanel, wxID_ANY, wxDefaultPosition, wxDefaultSize);
             m_calibration->SetBackgroundColour(*wxWHITE);
         }
-        m_calibration->Show(false);
-        // Last of the built-in tabs, but plugin tabs already sit past it — anchor rather than
-        // append, so its position doesn't depend on the relayout() below running afterwards.
-        m_tabpanel->InsertPage(m_tabpanel->PositionAfter({TAB_ID_PROJECT}), TAB_ID_CALIBRATION, m_calibration,
-                               _L("Calibration"), "tab_calibration_active");
+        // General calibration tools remain available for every printer. Switching back
+        // from the web Device view must not insert the existing page a second time.
+        if (m_tabpanel->FindPage(m_calibration) == wxNOT_FOUND) {
+            m_calibration->Show(false);
+            // Keep Calibration after Project and before plugin pages.
+            m_tabpanel->InsertPage(m_tabpanel->PositionAfter({TAB_ID_PROJECT}), TAB_ID_CALIBRATION, m_calibration,
+                                   _L("Calibration"), "tab_calibration_active");
+        }
 
 #ifdef _MSW_DARK_MODE
         wxGetApp().UpdateDarkUIWin(this);
@@ -1502,10 +1505,6 @@ void MainFrame::show_device(bool should_use_native) {
         if (m_tabpanel->FindPage(m_printer_view) != wxNOT_FOUND) {
             fit_tab_labels(); // ORCA on printer change - same button layout
             return;
-        }
-        if ((idx = m_tabpanel->FindPage(m_calibration)) != wxNOT_FOUND) {
-            m_calibration->Show(false);
-            m_tabpanel->RemovePage(idx);
         }
         if ((idx = m_tabpanel->FindPage(m_multi_machine)) != wxNOT_FOUND) {
             m_multi_machine->Show(false);

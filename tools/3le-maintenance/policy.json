@@ -108,7 +108,9 @@
     "src/slic3r/GUI/Tab.cpp",
     "tests/fff_print/test_fill.cpp",
     "tests/libslic3r/test_3mf.cpp",
-    "tests/libslic3r/test_config.cpp"
+    "tests/libslic3r/test_config.cpp",
+    "src/slic3r/GUI/MainFrame.cpp",
+    "tests/manual_calibration_tab_visibility.md"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
@@ -205,7 +207,9 @@
     "src/slic3r/GUI/Tab.cpp": "8e26d3e2d17c694e26acb5d3ffad123d1235cc5f6890c25089f1f7510fe5e927",
     "tests/fff_print/test_fill.cpp": "7db299453315087ee278ab8896d5dbebe94acc63d712a9fa5259b522c0e4de10",
     "tests/libslic3r/test_3mf.cpp": "8ec02b462a5c65908a72c5623e42e3a89b087f0929deed01c3e59900100fd03c",
-    "tests/libslic3r/test_config.cpp": "32580d3fdb55b0325606cb05160ce6137775cd049809275853be247e27eb89a2"
+    "tests/libslic3r/test_config.cpp": "32580d3fdb55b0325606cb05160ce6137775cd049809275853be247e27eb89a2",
+    "src/slic3r/GUI/MainFrame.cpp": "5d4025bbaa8dcfc883fa96e550623902ade67af5cf72eff2e7202b80fabbe9dc",
+    "tests/manual_calibration_tab_visibility.md": "3d8cc380204235f3628a2277fec0bf74ea6ae63e23d574e285712a9da8222532"
   },
   "external_tools": {
     "uv": {
@@ -276,6 +280,16 @@
       "gui_results_sha256": "fa7777522d384c4ef5e2267ca0ebb6f26a3f4be5fc8536b1798b3fc500d48585",
       "scope": "Add explicit Crossing and Non-crossing sparse infill strategy for seven supported patterns while preserving fork Default geometry, region grouping, anchoring, containment and TPMS/Gyroid continuity.",
       "qualification": "Independent focused source/native evidence approval:27cases/24123assertions,84 omitted-key and84 explicit-Default baseline matches,14 expected ignored-selector control failures. Separate full infill application target rebuilt417GUIobjects and focused Linux GUI selector/native3MF/slicing/calculator observations passed. Startup permission-modal SIGSEGV remains unresolved; successful calculator qualification used late activation. No physical/cross-platform/exhaustive geometry qualification or independent GUI replay. Calistar integration files are disjoint and retained; combined-header syntax checked separately. No combined native runtime build is claimed."
+    },
+    {
+      "id": "ORCA-CALIBRATION-TAB-VISIBILITY-R1",
+      "base_commit": "84cd875947061ecca67246a7ed60692d46b4aa90",
+      "patch_sha256": "70d89a394d8393907a2087911c7639961de46e355afdf2d65500e888ffc06e02",
+      "review_md_sha256": "d84df3527607e91eeae3425685ee4e7ab1811e1631d32fa909c96a021b893035",
+      "review_json_sha256": "810010b93048c1ac54a51079ffb7cd5d75fcc06c2da1bb3b9f19980d12d4ae5b",
+      "gui_results_sha256": "7af3daeae60fc53c8602a00861159915fe2dd39186fbc20b61f8d30c0a2da458",
+      "scope": "Keep shared Calibration tab available for non-Bambu FFF profiles; guard native reinsertion to avoid duplicates. General contour/XY access only; existing device wizard/capability and device/plugin routing logic unchanged.",
+      "qualification": "Focused independent source/build/evidence approval, zero must-fix. Actual-show_device synthetic boundary:512scenarios/2560transitions pass; unchanged baseline640failed checks exit42. Fresh MainFrame/no-PCH compilation and verified combined infill/100x2 relink, not full fresh dependency rebuild. Separate offline stock-Prusa GUI panels/model/Prusa-Bambu-Prusa/menu checks pass; no independent GUI replay. Agents-enabled/multi-device/connected-device/cross-platform GUI,physical print and Apply remain unqualified."
     }
   ]
 }
