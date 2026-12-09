@@ -142,11 +142,12 @@
     "src/slic3r/GUI/CustomPlateDialog.hpp",
     "tests/fff_print/test_custom_plate.cpp",
     "tests/libslic3r/test_custom_plate.cpp",
-    "tests/libslic3r/test_custom_plate_config.cpp"
+    "tests/libslic3r/test_custom_plate_config.cpp",
+    "scripts/test_custom_plate_menu.py"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
-    "src/slic3r/GUI/Plater.cpp": "ccbe89383575e7863491bb16675ce28b892f72b04fda6317fbdb92e18a75ba65",
+    "src/slic3r/GUI/Plater.cpp": "f2a29613a5a06d2e7dbbbcf27ffda729fb3d0cc34ea3364cc3838ffa42bca6d9",
     "src/slic3r/GUI/Plater.hpp": "20260028a69a56c615c104bafc9fdb4c0f313f9877afa35b1997ce8dd0f90c51",
     "src/slic3r/GUI/BackgroundSlicingProcess.cpp": "2ab075f55b6e1a053d7d10f26467b609c557589cacbb9332629b95b3b39b0374",
     "src/slic3r/GUI/BackgroundSlicingProcess.hpp": "184de150d3a7bb504a67abd98a55def1b41d9ffa26e51dcf74fd87fc60bc1638",
@@ -257,7 +258,7 @@
     "src/OrcaSlicer.cpp": "9a0e16a50214957397fce344caa5530df1a4b142c730278da3424370233a7803",
     "tests/fff_print/test_multifilament.cpp": "cb7e995c097e067bcd06beb86195aca82e07057fa746418e19338b8adba0b4a1",
     "tests/libslic3r/test_config_variant_expansion.cpp": "ca96923f954b1cb9bec194ac173e54eed4e966c77b61d0605163c76519798ae1",
-    "tools/3le-maintenance/README.md": "7944c65d102848cc79b17ecfe3e92c4c51b30c2112456c80dd081f856162c0ff",
+    "tools/3le-maintenance/README.md": "ffbf697f8f5228cae633b06992d6e9de252b65334524f08e3f6bcdfb68cb5ed0",
     "scripts/test_lan_connection_callbacks.py": "4739eb9ef20f1973d8a26cf94e1516c58ca08651e20f655979c3f4c6dd2359fa",
     "src/libslic3r/CMakeLists.txt": "e5cc3d18368004f7645bad1428ba7c4a4dcf55fa3f7a7fc55b93751a6ba593b8",
     "src/libslic3r/Format/bbs_3mf.cpp": "d332b46aa10c1bebce4c4851d43712687fd450296d789adce22cc7f9af46a89f",
@@ -274,7 +275,8 @@
     "src/slic3r/GUI/CustomPlateDialog.hpp": "4c568aa129cb8a4992c061d342d5351a869cbf51a96e7834ef15149ab0f3786f",
     "tests/fff_print/test_custom_plate.cpp": "9bb7b1484be601e4af1eef9b883ec28b9a19f0527f6ade31a14b567bd0bb9395",
     "tests/libslic3r/test_custom_plate.cpp": "a0837538e155778f648967d864bf9fddf87042b6ee23f87335351a2a933cd344",
-    "tests/libslic3r/test_custom_plate_config.cpp": "4c294a1573c7123443cb63eab5522ba6754d08d47e0d2f095cd245113601da30"
+    "tests/libslic3r/test_custom_plate_config.cpp": "4c294a1573c7123443cb63eab5522ba6754d08d47e0d2f095cd245113601da30",
+    "scripts/test_custom_plate_menu.py": "04a01553377b9fe0de4112f5e36a1deee7eedafe819126834595378dc8c90901"
   },
   "external_tools": {
     "uv": {
@@ -406,6 +408,20 @@
       "scope": "Klipper-only manually named stable-ID plates; first/later bed temperatures and composed slicer Z per actual material type; global/local/built-in/inherited selection with preset/3MF persistence. Stock/empty/non-Klipper behavior, native temperature policy and identity guards retained.",
       "qualification": "Independent R3/R4 zero-must-fix review; fresh affected core/GUI/PCH application build; R4 private-copy Plater/GUI/app rebuild after body-only change. Native27cases157assertions PASS; visibility6/17 and old-layout negative control. Actual offline GUI add/save/selector switches/local-inherit-built-in/reset/export/3MF/cold-reopen and CLI saved-project roundtrip PASS; final GUI exit0. Exact qualified source bytes reused at integration.",
       "known_limitation": "Linux/offline synthetic-only; no physical printer/probe/thermal acceptance, arbitrary user start/purge coordinates or online calculator/LAN qualification. Same-count native rename untested. Earlier R4 requested GUI close outer143/no supervisor exit record; separate cold run/export/final normal exit0 passed. One existing live Artemis preset changed during qualification with unresolved attribution; left untouched; no complete live-profile equality claim."
+    },
+    {
+      "id": "ORCA-CUSTOM-PLATE-MENU-R2",
+      "base_commit": "68fb857fab691f2c67c22d0b4455da52a518f003",
+      "patch_sha256": "3e014aa17eab2af483e5479bf813e5543f4ca952ee3ed043391e0c48df5ab73d",
+      "source_manifest_sha256": "c35eaca19e5fe493016dc5b17a8c1052ba9e3eba291c56091366e634f6d9c9a8",
+      "review_md_sha256": "a07357ee89de71ea961e59941dcbdc5f5be8d21c579bf1f99f38d5fdc28ae426",
+      "review_json_sha256": "567f9ff45b8315dd66ccb329ded1153e87174e0902bb6c1e49b2c0fdaa7ae06d",
+      "candidate_binary_sha256": "6a24ce07be571049d9b1417b76ab5562a7d63088ca30b87cf7bc35ccfb78df55",
+      "build_results_sha256": "519b9812ec2744a7f44ab58ac5fffb7c74481351098835cb63c61e9add7d8594",
+      "gui_results_sha256": "9f0f3b17e172c753ea35e9beac50fd04e157756901698d0ab203e2c9455aee92",
+      "scope": "Custom-only main dropdown for the selected Klipper printer when it has a valid nonempty custom table; stable-ID selection, non-notifying project-completion refresh and preserved legacy built-in/local override state. Bambu/non-Klipper/empty defaults unchanged; advanced local built-in fallback retained.",
+      "qualification": "Independent R2 review zero must-fix. Own/reviewer actual-body doubles+real parser24cases46assertions PASS; baseline13 and R1 one completion failure expected. Fresh complete Plater TU/GUI archive/app relink with qualified unchanged consumers and no header/layout change; original build unchanged. Actual offline synthetic GUI two custom rows/six Bambu rows/second-ID preservation/project load/exact cold Bambu startup\u2192Klipper project PASS; both R2 exit0 and reopened export60/55C,Z.19. Exact source reused at integration.",
+      "known_limitation": "Linux/synthetic GUI evidence inspected rather than independently replayed; no real profile migration, hardware or other-platform qualification. Advanced local fallback UI intentionally retained. R1 cold-menu failure and earlier outer143/no supervisor exit record preserved; R2 exit0. Existing custom-plate physical/macro, LAN/calculator/CLI limits and historical unattributed Artemis preset discrepancy retained."
     }
   ]
 }

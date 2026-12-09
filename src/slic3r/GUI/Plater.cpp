@@ -223,6 +223,12 @@ static bool custom_plate_selector_available(const ConfigBase &printer, const Con
 }
 
 
+static bool custom_plate_menu_is_custom_only(const std::vector<std::string> &ids)
+{
+    return !ids.empty() && std::none_of(ids.begin(), ids.end(), [](const std::string &id) { return id.empty(); });
+}
+
+
 // A textured mesh is only worth routing through the import dialog when it actually carries
 // decoded image data; UV-only meshes have nothing to sample.
 static bool has_importable_texture(const Slic3r::TexturedMesh& textured_mesh)
@@ -3872,6 +3878,12 @@ void Sidebar::update_presets_from_to(Slic3r::Preset::Type preset_type, std::stri
 BedType Sidebar::get_cur_select_bed_type() {
     int selection = p->combo_printer_bed->GetSelection();
     if (selection < 0 || size_t(selection) >= m_cur_combox_bed_types.size()) {
+        // Old projects can still have built-in settings. Merely drawing a custom-only
+        // menu must not select another plate and change its temperatures or Z.
+        if (custom_plate_menu_is_custom_only(m_cur_custom_plate_ids)) {
+            const auto *bed = wxGetApp().preset_bundle->project_config.option<ConfigOptionEnum<BedType>>("curr_bed_type");
+            return bed ? bed->value : btPEI;
+        }
         p->combo_printer_bed->SetSelection(0);
         selection = 0;
     }
@@ -3908,7 +3920,10 @@ void Sidebar::set_bed_type_accord_combox(BedType bed_type) {
             return;
         }
     }
-    p->combo_printer_bed->SelectAndNotify(0);
+    if (custom_plate_menu_is_custom_only(m_cur_custom_plate_ids))
+        p->combo_printer_bed->SetSelection(wxNOT_FOUND);
+    else
+        p->combo_printer_bed->SelectAndNotify(0);
 }
 
 bool Sidebar::reset_bed_type_combox_choices(bool is_sidebar_init)
@@ -3933,36 +3948,44 @@ bool Sidebar::reset_bed_type_combox_choices(bool is_sidebar_init)
     if (pm) for (const auto &name : pm->not_support_bed_types) key += "\n" + name;
     if (m_last_combo_bedtype_count != 0 && key == m_custom_plate_choices_key) return false;
     m_custom_plate_choices_key = key;
+    std::vector<CustomPlate> custom_plates;
+    if (klipper) {
+        try { custom_plates = parse_custom_plates(printer.opt_string("custom_plate_profiles")); }
+        catch (const std::exception &) { }
+    }
     const ConfigOptionDef *bed_type_def = print_config_def.get("curr_bed_type");
     p->combo_printer_bed->Clear();
     m_cur_combox_bed_types.clear();
     m_cur_custom_plate_ids.clear();
-    if (pm &&bed_type_def && bed_type_def->enum_keys_map) {
-        int index = 0;
-        for (auto item : bed_type_def->enum_labels) {
-            index++;
-            bool find = std::find(pm->not_support_bed_types.begin(), pm->not_support_bed_types.end(), item) != pm->not_support_bed_types.end();
-            if (find) {
-                continue;
+    // A configured Klipper printer lists its own plates, not the vendor's stock catalogue.
+    if (custom_plates.empty()) {
+        if (pm &&bed_type_def && bed_type_def->enum_keys_map) {
+            int index = 0;
+            for (auto item : bed_type_def->enum_labels) {
+                index++;
+                bool find = std::find(pm->not_support_bed_types.begin(), pm->not_support_bed_types.end(), item) != pm->not_support_bed_types.end();
+                if (find) {
+                    continue;
+                }
+                m_cur_combox_bed_types.emplace_back(BedType(index));//BedType //btPC =1
+                m_cur_custom_plate_ids.emplace_back();
+                p->combo_printer_bed->AppendString(_L(item));
             }
-            m_cur_combox_bed_types.emplace_back(BedType(index));//BedType //btPC =1
-            m_cur_custom_plate_ids.emplace_back();
-            p->combo_printer_bed->AppendString(_L(item));
         }
-    }
-    else {
-        m_cur_image_bed_type = "";
-        int index = 0;
-        for (auto item : bed_type_def->enum_labels) {
-            index++;
-            m_cur_combox_bed_types.emplace_back(BedType(index)); // BedType //btPC =1
-            m_cur_custom_plate_ids.emplace_back();
-            p->combo_printer_bed->AppendString(_L(item));
+        else {
+            m_cur_image_bed_type = "";
+            int index = 0;
+            for (auto item : bed_type_def->enum_labels) {
+                index++;
+                m_cur_combox_bed_types.emplace_back(BedType(index)); // BedType //btPC =1
+                m_cur_custom_plate_ids.emplace_back();
+                p->combo_printer_bed->AppendString(_L(item));
+            }
         }
     }
     if (klipper) {
         try {
-            for (const auto &plate : parse_custom_plates(printer.opt_string("custom_plate_profiles"))) {
+            for (const auto &plate : custom_plates) {
                 m_cur_combox_bed_types.push_back(btPEI); // Rendering base only; temperatures use the custom table.
                 m_cur_custom_plate_ids.push_back(plate.id);
                 p->combo_printer_bed->AppendString(wxString::FromUTF8(plate.name));
@@ -3978,7 +4001,8 @@ bool Sidebar::reset_bed_type_combox_choices(bool is_sidebar_init)
         }
     }
     m_last_combo_bedtype_count = p->combo_printer_bed->GetCount();
-    if (!is_sidebar_init) {
+    // Hiding stock menu entries must not erase an existing local built-in override.
+    if (!is_sidebar_init && custom_plates.empty()) {
         p->plater->get_partplate_list().check_all_plate_local_bed_type(m_cur_combox_bed_types);
     }
     return true;
@@ -5727,14 +5751,26 @@ void Sidebar::on_bed_type_change(BedType bed_type)
     if (p->combo_printer_bed == nullptr)
         return;
 
+    const auto &bundle = *wxGetApp().preset_bundle;
+    const auto *id = bundle.project_config.option<ConfigOptionString>("custom_plate_id");
+    if (bundle.printers.get_edited_preset().config.opt_enum<GCodeFlavor>("gcode_flavor") == gcfKlipper && id && !id->value.empty()) {
+        for (size_t i = 0; i < m_cur_custom_plate_ids.size(); ++i) {
+            if (m_cur_custom_plate_ids[i] == id->value) {
+                p->combo_printer_bed->SetSelection(int(i));
+                return;
+            }
+        }
+    }
     for (size_t i = 0; i < m_cur_combox_bed_types.size(); ++i) {
-        if (m_cur_combox_bed_types[i] == bed_type) {
+        if (m_cur_combox_bed_types[i] == bed_type && m_cur_custom_plate_ids[i].empty()) {
             p->combo_printer_bed->SetSelection(int(i));
             return;
         }
     }
 
-    if (!m_cur_combox_bed_types.empty())
+    if (custom_plate_menu_is_custom_only(m_cur_custom_plate_ids))
+        p->combo_printer_bed->SetSelection(wxNOT_FOUND);
+    else if (!m_cur_combox_bed_types.empty())
         p->combo_printer_bed->SetSelection(0);
 }
 
@@ -15219,7 +15255,18 @@ void Plater::load_project(wxString const& filename2,
     }
 
     m_loading_project = true;
-    ScopeGuard loading_project_sc([this]() { m_loading_project = false; }); // Make sure state restored on any early return
+    ScopeGuard loading_project_sc([this]() {
+        m_loading_project = false;
+        const auto &bundle = *wxGetApp().preset_bundle;
+        const auto &printer = bundle.printers.get_edited_preset().config;
+        if (custom_plate_selector_available(printer, bundle.project_config)) {
+            // Preset updates intentionally skip bed changes during loading. Refresh only
+            // the menu after the final printer/project settings exist, without editing them.
+            sidebar().reset_bed_type_combox_choices(true);
+            if (const auto *bed = bundle.project_config.option<ConfigOptionEnum<BedType>>("curr_bed_type"))
+                sidebar().on_bed_type_change(bed->value);
+        }
+    }); // Make sure state restored on any early return
 
     m_only_gcode = false;
     m_exported_file = false;
