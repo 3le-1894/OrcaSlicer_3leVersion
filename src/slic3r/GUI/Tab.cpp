@@ -1,6 +1,7 @@
 // #include "libslic3r/GCodeSender.hpp"
 //#include "slic3r/Utils/Serial.hpp"
 #include "Tab.hpp"
+#include "CustomPlateDialog.hpp"
 #include "PresetHints.hpp"
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/PrintConfig.hpp"
@@ -102,7 +103,7 @@ std::string settings_group_collapse_key(int tab_type, const wxString& page_title
 // Forward declaration for early use; definitions live later in this translation unit.
 static void validate_custom_gcode_cb(Tab* tab, const wxString& title, const t_config_option_key& opt_key, const boost::any& value);
 
-static const std::vector<std::string> plate_keys = { "curr_bed_type", "skirt_start_angle", "first_layer_print_sequence", "first_layer_sequence_choice", "other_layers_print_sequence", "other_layers_sequence_choice", "print_sequence", "spiral_mode"};
+static const std::vector<std::string> plate_keys = { "custom_plate_id", "curr_bed_type", "skirt_start_angle", "first_layer_print_sequence", "first_layer_sequence_choice", "other_layers_print_sequence", "other_layers_sequence_choice", "print_sequence", "spiral_mode"};
 
 static std::pair<std::string, std::string> extruder_variant_keys[]{
     {},                                                  // invalid
@@ -3537,6 +3538,7 @@ void TabPrintModel::activate_selected_page(std::function<void()> throw_if_cancel
 // user-defined filament print order cannot be honoured while one exists.
 void TabPrintPlate::update_mixed_filament_seq_state()
 {
+    refresh_custom_plate_selector();
     if (!m_active_page) return;
     auto &proj_cfg  = m_preset_bundle->project_config;
     auto *opt       = proj_cfg.option<ConfigOptionBools>("filament_is_mixed");
@@ -3696,6 +3698,26 @@ void TabPrintPlate::build()
     auto page = add_options_page(L("Plate Settings"), "empty");
     auto optgroup = page->new_optgroup("");
     optgroup->append_single_option_line("curr_bed_type");
+    // Register for every startup printer; visibility and contents follow the current printer.
+    m_config->option("custom_plate_id", true);
+    create_line_with_widget(optgroup.get(), "custom_plate_id", "", [this](wxWindow *parent) {
+        auto *sizer = new wxBoxSizer(wxHORIZONTAL);
+        auto *choice = new wxChoice(parent, wxID_ANY);
+        m_custom_plate_choice = choice;
+        refresh_custom_plate_selector();
+        choice->Bind(wxEVT_CHOICE, [this](wxCommandEvent &e) {
+            const auto &printer = m_preset_bundle->printers.get_edited_preset().config;
+            if (printer.opt_enum<GCodeFlavor>("gcode_flavor") != gcfKlipper) return;
+            const int index = e.GetSelection();
+            if (index < 0 || size_t(index) >= m_custom_plate_ids.size()) return;
+            m_back_to_sys = index == 0;
+            const auto id = m_custom_plate_ids[index];
+            m_config->set_key_value("custom_plate_id", new ConfigOptionString(id));
+            on_value_change("custom_plate_id", id);
+        });
+        sizer->Add(choice, 1, wxEXPAND);
+        return sizer;
+    });
     optgroup->append_single_option_line("skirt_start_angle");
     optgroup->append_single_option_line("print_sequence");
     optgroup->append_single_option_line("spiral_mode");
@@ -3706,6 +3728,57 @@ void TabPrintPlate::build()
         line.undo_to_sys = true;
     }
     optgroup->have_sys_config = [this] { m_back_to_sys = true; return true; };
+}
+
+void TabPrintPlate::refresh_custom_plate_selector()
+{
+    const auto &printer = m_preset_bundle->printers.get_edited_preset().config;
+    const bool klipper = printer.opt_enum<GCodeFlavor>("gcode_flavor") == gcfKlipper;
+    toggle_line("custom_plate_id", klipper);
+    // Pages destroy/recreate widgets. A weak reference avoids retaining a deleted control.
+    if (!m_custom_plate_choice) return;
+    auto *choice = m_custom_plate_choice.get();
+    choice->Clear();
+    choice->Enable(klipper);
+    choice->Append(_L("Use project plate type"));
+    choice->Append(_L("Use built-in plate settings"));
+    m_custom_plate_ids = {"", ""};
+    if (klipper) {
+        try {
+            for (const auto &plate : parse_custom_plates(printer.opt_string("custom_plate_profiles"))) {
+                choice->Append(wxString::FromUTF8(plate.name));
+                m_custom_plate_ids.push_back(plate.id);
+            }
+        } catch (const std::exception &) { }
+    }
+    int selected = 0;
+    if (klipper && m_object_configs.size() == 1) {
+        const auto *id = m_object_configs.begin()->second->get().option<ConfigOptionString>("custom_plate_id");
+        if (id) {
+            selected = 1;
+            for (size_t i = 2; i < m_custom_plate_ids.size(); ++i)
+                if (m_custom_plate_ids[i] == id->value) selected = int(i);
+            if (!id->value.empty() && selected == 1) {
+                choice->Append(_L("Missing custom plate - select another type"));
+                m_custom_plate_ids.push_back(id->value);
+                selected = int(m_custom_plate_ids.size()) - 1;
+            }
+        }
+    }
+    choice->SetSelection(selected);
+}
+
+void TabPrintPlate::toggle_options()
+{
+    TabPrint::toggle_options();
+    refresh_custom_plate_selector();
+}
+
+void TabPrintPlate::reload_config()
+{
+    TabPrintModel::reload_config();
+    refresh_custom_plate_selector();
+    if (m_active_page) m_active_page->update_visibility(m_mode, true);
 }
 
 void TabPrintPlate::reset_model_config()
@@ -3719,6 +3792,8 @@ void TabPrintPlate::reset_model_config()
         }
         auto plate = dynamic_cast<PartPlate*>(plate_item.first);
         plate->reset_bed_type();
+        plate->config()->erase("custom_plate_id");
+        plate->update_slice_result_valid_state(false);
         plate->reset_skirt_start_angle();
         plate->set_print_seq(PrintSequence::ByDefault);
         plate->set_first_layer_print_sequence({});
@@ -3747,6 +3822,13 @@ void TabPrintPlate::on_value_change(const std::string& opt_key, const boost::any
             auto plate = dynamic_cast<PartPlate*>(plate_item.first);
             if (k == "curr_bed_type")
                 plate->reset_bed_type();
+            if (k == "custom_plate_id") {
+                // The tab edits a ModelConfig copy; persist inheritance on the real plate.
+                plate->config()->erase("custom_plate_id");
+                plate->reset_bed_type();
+                plate_item.second->erase("curr_bed_type");
+                plate->update_slice_result_valid_state(false);
+            }
             if (k == "skirt_start_angle")
                 plate->config()->erase("skirt_start_angle");
             if (k == "print_sequence")
@@ -3768,9 +3850,17 @@ void TabPrintPlate::on_value_change(const std::string& opt_key, const boost::any
             PrintSequence print_seq;
             LayerSeq first_layer_seq_choice;
             LayerSeq other_layer_seq_choice;
+            if (k == "custom_plate_id") {
+                // apply_only above updates the tab copy, not PartPlate's persisted config.
+                plate->config()->apply_only(*m_config, { k });
+                plate->update_slice_result_valid_state(false);
+            }
             if (k == "curr_bed_type") {
                 bed_type = m_config->opt_enum<BedType>("curr_bed_type");
                 plate->set_bed_type(BedType(bed_type));
+                // An explicit built-in choice disables a global custom type for this plate.
+                plate->config()->set_key_value("custom_plate_id", new ConfigOptionString());
+                plate->update_slice_result_valid_state(false);
             }
             if (k == "skirt_start_angle") {
                 float angle = m_config->opt_float("skirt_start_angle");
@@ -5073,6 +5163,31 @@ void TabPrinter::build_fff()
         // optgroup->append_single_option_line("printable_area");
         optgroup->append_single_option_line("printable_height", "printer_basic_information_printable_space#printable-height");
         optgroup->append_single_option_line("support_multi_bed_types","printer_basic_information_printable_space#support-multi-bed-types");
+        create_line_with_widget(optgroup.get(), "custom_plate_profiles", "", [this](wxWindow *parent) {
+            auto *sizer = new wxBoxSizer(wxHORIZONTAL);
+            auto *button = new Button(parent, _L("Manage plate types"));
+            button->SetStyle(ButtonStyle::Regular, ButtonType::Parameter);
+            button->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) {
+                if (m_config->opt_enum<GCodeFlavor>("gcode_flavor") != gcfKlipper) {
+                    wxMessageBox(_L("Custom build plate types are available for Klipper printers."), _L("Custom build plate types"), wxOK, this);
+                    return;
+                }
+                try {
+                    CustomPlateDialog dialog(this, m_config->opt_string("custom_plate_profiles"));
+                    if (dialog.ShowModal() == wxID_OK) {
+                        load_key_value("custom_plate_profiles", dialog.profiles());
+                        update_changed_ui();
+                        for (auto *plate : wxGetApp().plater()->get_partplate_list().get_plate_list())
+                            plate->update_slice_result_valid_state(false);
+                        on_presets_changed();
+                    }
+                } catch (const std::exception &e) {
+                    wxMessageBox(wxString::FromUTF8(e.what()), _L("Custom build plate types"), wxOK | wxICON_ERROR, this);
+                }
+            });
+            sizer->Add(button, 0, wxALIGN_CENTER_VERTICAL);
+            return sizer;
+        });
         optgroup->append_single_option_line("best_object_pos", "printer_basic_information_printable_space#best-object-position");
         // todo: for multi_extruder test
         optgroup->append_single_option_line("z_offset", "printer_basic_information_printable_space#z-offset");

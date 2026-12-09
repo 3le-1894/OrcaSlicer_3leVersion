@@ -1,3 +1,4 @@
+#include "CustomPlateConfig.hpp"
 #include "BoundingBox.hpp"
 #include <type_traits>
 #include "Config.hpp"
@@ -2543,11 +2544,10 @@ void GCode::do_export(Print* print, const char* path, GCodeProcessorResult* resu
     m_processor.result().long_retraction_when_cut = activate_long_retraction_when_cut;
    
     {   //BBS:check bed and filament compatible
-        const ConfigOptionInts *bed_temp_opt = m_config.option<ConfigOptionInts>(get_bed_temp_1st_layer_key(m_config.curr_bed_type));
         std::vector<int> conflict_filament;
         for(auto extruder_id : m_initial_layer_extruders){
-            int cur_bed_temp = bed_temp_opt->get_at(extruder_id);
-            if (cur_bed_temp == 0) {
+            int cur_bed_temp = configured_bed_temperature(m_config, extruder_id, true, m_config.curr_bed_type);
+            if (cur_bed_temp == 0 && !configured_custom_plate(m_config)) {
                 conflict_filament.push_back(extruder_id);
             }
         }
@@ -2955,6 +2955,10 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
 
     m_enable_cooling_markers = true;
     this->apply_print_config(print.config());
+    // Compose once per export. Keep probe calibration and firmware G-code offsets untouched.
+    m_config.z_offset.value += configured_custom_z_adjustment(print.config(), print.get_slice_used_filaments(true));
+    if (!std::isfinite(m_config.z_offset.value))
+        throw std::invalid_argument("The effective custom plate Z offset is not finite.");
     m_config.apply(print.default_object_config());
     m_config.apply(print.default_region_config());
 
@@ -3518,6 +3522,19 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
         std::string first_layer_bed_temp_str;
         const ConfigOptionInts* first_bed_temp_opt = m_config.option<ConfigOptionInts>(get_bed_temp_1st_layer_key((BedType)curr_bed_type));
         const ConfigOptionInts* bed_temp_opt = m_config.option<ConfigOptionInts>(get_bed_temp_key((BedType)curr_bed_type));
+        ConfigOptionInts custom_first, custom_other;
+        if (configured_custom_plate(m_config)) {
+            for (unsigned int id = 0; id < m_config.filament_type.values.size(); ++id) {
+                // Unused slots may be unconfigured; preserve their existing values. Used slots
+                // are validated by Print::validate and checked again by temperature lookup.
+                const auto used = print.get_slice_used_filaments(false);
+                const bool active = std::find(used.begin(), used.end(), id) != used.end();
+                custom_first.values.push_back(active ? get_bed_temperature(id, true, curr_bed_type) : first_bed_temp_opt->get_at(id));
+                custom_other.values.push_back(active ? get_bed_temperature(id, false, curr_bed_type) : bed_temp_opt->get_at(id));
+            }
+            first_bed_temp_opt = &custom_first;
+            bed_temp_opt = &custom_other;
+        }
         int target_bed_temp = 0;
         if (m_config.bed_temperature_formula == BedTempFormula::btfHighestTemp)
             target_bed_temp = get_highest_bed_temperature(true, print);
@@ -4096,7 +4113,15 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
             file.write(full_config);
 
           // SoftFever: write compatiple info
-          int first_layer_bed_temperature = get_bed_temperature(0, true, print.config().curr_bed_type);
+          // Custom plate metadata follows the effective first-layer temperature, not an
+          // arbitrary (possibly unused) first filament. Preserve legacy output otherwise.
+          int first_layer_bed_temperature;
+          if (configured_custom_plate(m_config))
+              first_layer_bed_temperature = m_config.bed_temperature_formula == BedTempFormula::btfHighestTemp
+                  ? get_highest_bed_temperature(true, print)
+                  : get_bed_temperature(initial_extruder_id, true, print.config().curr_bed_type);
+          else
+              first_layer_bed_temperature = get_bed_temperature(0, true, print.config().curr_bed_type);
           file.write_format("; first_layer_bed_temperature = %d\n", first_layer_bed_temperature);
           file.write_format("; bed_shape = %s\n", print.full_print_config().opt_serialize("printable_area").c_str());
           file.write_format("; first_layer_temperature = %d\n", print.config().nozzle_temperature_initial_layer.get_at(0));
@@ -4616,9 +4641,7 @@ void GCode::print_machine_envelope(GCodeOutputStream &file, Print &print)
 // BBS
 int GCode::get_bed_temperature(const int extruder_id, const bool is_first_layer, const BedType bed_type) const
 {
-    std::string bed_temp_key = is_first_layer ? get_bed_temp_1st_layer_key(bed_type) : get_bed_temp_key(bed_type);
-    const ConfigOptionInts* bed_temp_opt = m_config.option<ConfigOptionInts>(bed_temp_key);
-    return bed_temp_opt->get_at(extruder_id);
+    return configured_bed_temperature(m_config, extruder_id, is_first_layer, bed_type);
 }
 
 int GCode::get_highest_bed_temperature(const bool is_first_layer, const Print& print) const

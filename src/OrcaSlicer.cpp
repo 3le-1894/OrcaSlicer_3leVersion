@@ -6130,6 +6130,9 @@ int CLI::run(int argc, char **argv)
 #endif
                         DynamicPrintConfig new_print_config = m_print_config;
                         new_print_config.apply(*part_plate->config());
+    if (part_plate->config()->has("curr_bed_type") && !part_plate->config()->has("custom_plate_id") &&
+        part_plate->config()->opt_enum<BedType>("curr_bed_type") != btDefault)
+        new_print_config.set_key_value("custom_plate_id", new ConfigOptionString());
                         new_print_config.apply(m_extra_config, true);
 						if (m_print_config.option<ConfigOptionFloat>("layer_height"))
                             sliced_info.layer_height = m_print_config.option<ConfigOptionFloat>("layer_height")->value;

@@ -4481,6 +4481,9 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
                 ConfigOptionEnum<BedType>::from_string(bed_type_value, bed_type);
                 m_curr_plater->config.set_key_value("curr_bed_type", new ConfigOptionEnum<BedType>(bed_type));
             }
+            else if (key == "custom_plate_id") {
+                m_curr_plater->config.set_key_value("custom_plate_id", new ConfigOptionString(xml_unescape(value.c_str())));
+            }
             else if (key == PRINT_SEQUENCE_ATTR)
             {
                 PrintSequence print_sequence = PrintSequence::ByLayer;
@@ -8056,6 +8059,9 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
                 t_config_enum_names bed_type_names = ConfigOptionEnum<BedType>::get_enum_names();
                 if (bed_type_opt != nullptr && bed_type_names.size() > bed_type_opt->getInt())
                     stream << "    <" << METADATA_TAG << " " << KEY_ATTR << "=\"" << BED_TYPE_ATTR << "\" " << VALUE_ATTR << "=\"" << bed_type_names[bed_type_opt->getInt()] << "\"/>\n";
+
+                if (const auto *id = plate_data->config.option<ConfigOptionString>("custom_plate_id"))
+                    stream << "    <" << METADATA_TAG << " " << KEY_ATTR << "=\"custom_plate_id\" " << VALUE_ATTR << "=\"" << xml_escape(id->value.c_str()) << "\"/>\n";
 
                 ConfigOption* print_sequence_opt = plate_data->config.option("print_sequence");
                 t_config_enum_names print_sequence_names = ConfigOptionEnum<PrintSequence>::get_enum_names();

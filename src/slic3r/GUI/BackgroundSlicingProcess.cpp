@@ -732,6 +732,9 @@ Print::ApplyStatus BackgroundSlicingProcess::apply(const Model& model, const Dyn
     if (const auto* filament_diameters = config.option<ConfigOptionFloats>("filament_diameter"))
         m_current_plate->set_filament_count(static_cast<int>(filament_diameters->size()));
     new_config.apply(*m_current_plate->config());
+    if (m_current_plate->config()->has("curr_bed_type") && !m_current_plate->config()->has("custom_plate_id") &&
+        m_current_plate->config()->opt_enum<BedType>("curr_bed_type") != btDefault)
+        new_config.set_key_value("custom_plate_id", new ConfigOptionString());
     // Keep the plate's Convenience Mode selection for a later return to X2D,
     // but use ordinary grouping while a single-nozzle printer is selected.
     if (new_config.opt_enum<FilamentMapMode>("filament_map_mode") == fmmAutoForMatch &&

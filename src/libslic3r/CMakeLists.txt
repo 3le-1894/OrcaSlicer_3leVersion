@@ -373,6 +373,9 @@ set(lisbslic3r_sources
     PrintBase.hpp
     MaterialType.cpp
     MaterialType.hpp
+    CustomPlate.cpp
+    CustomPlate.hpp
+    CustomPlateConfig.hpp
     PrintConfig.cpp
     PrintConfig.hpp
     Print.cpp

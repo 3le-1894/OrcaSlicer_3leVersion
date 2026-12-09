@@ -12,6 +12,8 @@ add_executable(${_TEST_NAME}_tests
     test_calib.cpp
     test_clipper_offset.cpp
     test_clipper_utils.cpp
+    test_custom_plate.cpp
+    test_custom_plate_config.cpp
     test_config.cpp
     test_config_variant_expansion.cpp
     test_toolordering_nozzle_group.cpp

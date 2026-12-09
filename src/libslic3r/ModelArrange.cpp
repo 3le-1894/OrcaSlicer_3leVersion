@@ -1,3 +1,4 @@
+#include "CustomPlateConfig.hpp"
 #include "ModelArrange.hpp"
 
 #include <libslic3r/Model.hpp>
@@ -130,13 +131,18 @@ ArrangePolygon get_instance_arrange_poly(ModelInstance* instance, const Slic3r::
         ap.first_bed_temp = 0;
         BedType curr_bed_type = config.opt_enum<BedType>("curr_bed_type");
 
-        const ConfigOptionInts* bed_opt = config.option<ConfigOptionInts>(get_bed_temp_key(curr_bed_type));
-        if (bed_opt != nullptr)
-            ap.bed_temp = bed_opt->get_at(ap.extrude_ids.front()-1);
+        if (configured_custom_plate(config)) {
+            ap.bed_temp = configured_bed_temperature(config, ap.extrude_ids.front() - 1, false, curr_bed_type);
+            ap.first_bed_temp = configured_bed_temperature(config, ap.extrude_ids.front() - 1, true, curr_bed_type);
+        } else {
+            const ConfigOptionInts* bed_opt = config.option<ConfigOptionInts>(get_bed_temp_key(curr_bed_type));
+            if (bed_opt != nullptr)
+                ap.bed_temp = bed_opt->get_at(ap.extrude_ids.front()-1);
 
-        const ConfigOptionInts* bed_opt_1st_layer = config.option<ConfigOptionInts>(get_bed_temp_1st_layer_key(curr_bed_type));
-        if (bed_opt_1st_layer != nullptr)
-            ap.first_bed_temp = bed_opt_1st_layer->get_at(ap.extrude_ids.front()-1);
+            const ConfigOptionInts* bed_opt_1st_layer = config.option<ConfigOptionInts>(get_bed_temp_1st_layer_key(curr_bed_type));
+            if (bed_opt_1st_layer != nullptr)
+                ap.first_bed_temp = bed_opt_1st_layer->get_at(ap.extrude_ids.front()-1);
+        }
     }
 
     if (config.has("nozzle_temperature")) //get the print temperature

@@ -1,3 +1,4 @@
+#include "libslic3r/CustomPlateConfig.hpp"
 #include "Plater.hpp"
 #include "../Utils/NetworkAgent.hpp"
 #include "../Utils/NetworkAgentFactory.hpp"
@@ -209,6 +210,18 @@ static const std::pair<unsigned int, unsigned int> THUMBNAIL_SIZE_3MF = { 512, 5
 
 namespace Slic3r {
 namespace GUI {
+
+// Both preset updates and printer-block layout decide whether this selector is visible.
+// Keep their custom-plate rule identical, including a missing saved selection.
+static bool custom_plate_selector_available(const ConfigBase &printer, const ConfigBase &project)
+{
+    const auto *flavor = printer.option<ConfigOptionEnum<GCodeFlavor>>("gcode_flavor");
+    const auto *profiles = printer.option<ConfigOptionString>("custom_plate_profiles");
+    const auto *selected = project.option<ConfigOptionString>("custom_plate_id");
+    return flavor && flavor->value == gcfKlipper &&
+        ((profiles && !profiles->value.empty()) || (selected && !selected->value.empty()));
+}
+
 
 // A textured mesh is only worth routing through the import dialog when it actually carries
 // decoded image data; UV-only meshes have nothing to sample.
@@ -929,7 +942,8 @@ void Sidebar::priv::layout_printer(bool isBBL, bool isDual)
     const auto& cfg = preset_bundle.printers.get_edited_preset().config;
     // Orca: we use preset_bundle.is_bbl_vendor() instead of isBBL to determine if the plate type combo box should be shown
     // ref: https://github.com/OrcaSlicer/OrcaSlicer/pull/11610#discussion_r2607411847
-    panel_printer_bed->Show(preset_bundle.is_bbl_vendor() || cfg.opt_bool("support_multi_bed_types"));
+    panel_printer_bed->Show(preset_bundle.is_bbl_vendor() || cfg.opt_bool("support_multi_bed_types") ||
+        custom_plate_selector_available(cfg, preset_bundle.project_config));
 
     extruder_dual_sizer->Show(isDual);
 
@@ -2799,6 +2813,7 @@ Sidebar::Sidebar(Plater *parent)
         p->combo_printer_bed->Bind(wxEVT_COMBOBOX, [this](auto &e) {
             auto image_path        = get_cur_select_bed_image();
             p->image_printer_bed->SetBitmap(create_scaled_bitmap(image_path, this, PRINTER_THUMBNAIL_SIZE.GetHeight()));
+            p->image_printer_bed->SetToolTip(p->combo_printer_bed->GetStringSelection());
             e.Skip();
         });
 
@@ -3547,7 +3562,15 @@ void Sidebar::update_all_preset_comboboxes()
 
     //p->m_staticText_filament_settings->Update();
 
-    if (is_bbl_vendor || cfg.opt_bool("support_multi_bed_types")) {
+    const auto printer_name = preset_bundle.printers.get_selected_preset_name();
+    if (!p->plater->is_loading_project() && m_custom_plate_printer != printer_name) {
+        preset_bundle.project_config.set_key_value("custom_plate_id", new ConfigOptionString(
+            wxGetApp().app_config->get_printer_setting(printer_name, "custom_plate_id")));
+    }
+    m_custom_plate_printer = printer_name;
+    const bool custom_plates_available = custom_plate_selector_available(cfg, preset_bundle.project_config);
+
+    if (is_bbl_vendor || cfg.opt_bool("support_multi_bed_types") || custom_plates_available) {
         p->combo_printer_bed->Enable();
         // Orca: don't update bed type if loading project
         if (!p->plater->is_loading_project()) {
@@ -3579,7 +3602,7 @@ void Sidebar::update_all_preset_comboboxes()
     }
 
     // ORCA Hide plate selector if not supported by printer
-    p->panel_printer_bed->Show(is_bbl_vendor || cfg.opt_bool("support_multi_bed_types"));
+    p->panel_printer_bed->Show(is_bbl_vendor || cfg.opt_bool("support_multi_bed_types") || custom_plates_available);
 
     // Update the print choosers to only contain the compatible presets, update the dirty flags.
     //BBS
@@ -3848,12 +3871,19 @@ void Sidebar::update_presets_from_to(Slic3r::Preset::Type preset_type, std::stri
 
 BedType Sidebar::get_cur_select_bed_type() {
     int selection = p->combo_printer_bed->GetSelection();
-    if (selection < 0 && selection >= m_cur_combox_bed_types.size()) {
+    if (selection < 0 || size_t(selection) >= m_cur_combox_bed_types.size()) {
         p->combo_printer_bed->SetSelection(0);
         selection = 0;
     }
+    if (m_cur_combox_bed_types.empty()) return btPEI;
     auto select_bed_type = m_cur_combox_bed_types[selection];
     return select_bed_type;
+}
+
+std::string Sidebar::get_cur_select_custom_plate_id() const
+{
+    const int selection = p->combo_printer_bed->GetSelection();
+    return selection >= 0 && size_t(selection) < m_cur_custom_plate_ids.size() ? m_cur_custom_plate_ids[selection] : std::string();
 }
 
 std::string Sidebar::get_cur_select_bed_image()
@@ -3865,8 +3895,15 @@ std::string Sidebar::get_cur_select_bed_image()
 }
 
 void Sidebar::set_bed_type_accord_combox(BedType bed_type) {
+    const auto &bundle = *wxGetApp().preset_bundle;
+    const auto *id = bundle.project_config.option<ConfigOptionString>("custom_plate_id");
+    const bool klipper = bundle.printers.get_edited_preset().config.opt_enum<GCodeFlavor>("gcode_flavor") == gcfKlipper;
+    if (klipper && id && !id->value.empty()) {
+        for (size_t i = 0; i < m_cur_custom_plate_ids.size(); ++i)
+            if (m_cur_custom_plate_ids[i] == id->value) { p->combo_printer_bed->SelectAndNotify(i); return; }
+    }
     for (size_t i = 0; i < m_cur_combox_bed_types.size(); i++) {
-        if (m_cur_combox_bed_types[i] == bed_type) {
+        if (m_cur_combox_bed_types[i] == bed_type && m_cur_custom_plate_ids[i].empty()) {
             p->combo_printer_bed->SelectAndNotify(i);
             return;
         }
@@ -3886,15 +3923,20 @@ bool Sidebar::reset_bed_type_combox_choices(bool is_sidebar_init)
             m_cur_image_bed_type = pm->image_bed_type;
         }
     }
-    if (m_last_combo_bedtype_count != 0 && pm) {
-        auto cur_count = (int) BedType::btCount - 1 - pm->not_support_bed_types.size();
-        if (cur_count == m_last_combo_bedtype_count) {//no change
-            return false;
-        }
-    }
+    const auto &bundle = *wxGetApp().preset_bundle;
+    const auto &printer = bundle.printers.get_edited_preset().config;
+    const bool klipper = printer.opt_enum<GCodeFlavor>("gcode_flavor") == gcfKlipper;
+    const auto *selected = bundle.project_config.option<ConfigOptionString>("custom_plate_id");
+    std::string key = bundle.printers.get_selected_preset_name() + "\n" +
+        (klipper ? printer.opt_string("custom_plate_profiles") : std::string()) + "\n" +
+        (klipper && selected ? selected->value : std::string());
+    if (pm) for (const auto &name : pm->not_support_bed_types) key += "\n" + name;
+    if (m_last_combo_bedtype_count != 0 && key == m_custom_plate_choices_key) return false;
+    m_custom_plate_choices_key = key;
     const ConfigOptionDef *bed_type_def = print_config_def.get("curr_bed_type");
     p->combo_printer_bed->Clear();
     m_cur_combox_bed_types.clear();
+    m_cur_custom_plate_ids.clear();
     if (pm &&bed_type_def && bed_type_def->enum_keys_map) {
         int index = 0;
         for (auto item : bed_type_def->enum_labels) {
@@ -3904,6 +3946,7 @@ bool Sidebar::reset_bed_type_combox_choices(bool is_sidebar_init)
                 continue;
             }
             m_cur_combox_bed_types.emplace_back(BedType(index));//BedType //btPC =1
+            m_cur_custom_plate_ids.emplace_back();
             p->combo_printer_bed->AppendString(_L(item));
         }
     }
@@ -3913,7 +3956,25 @@ bool Sidebar::reset_bed_type_combox_choices(bool is_sidebar_init)
         for (auto item : bed_type_def->enum_labels) {
             index++;
             m_cur_combox_bed_types.emplace_back(BedType(index)); // BedType //btPC =1
+            m_cur_custom_plate_ids.emplace_back();
             p->combo_printer_bed->AppendString(_L(item));
+        }
+    }
+    if (klipper) {
+        try {
+            for (const auto &plate : parse_custom_plates(printer.opt_string("custom_plate_profiles"))) {
+                m_cur_combox_bed_types.push_back(btPEI); // Rendering base only; temperatures use the custom table.
+                m_cur_custom_plate_ids.push_back(plate.id);
+                p->combo_printer_bed->AppendString(wxString::FromUTF8(plate.name));
+            }
+        } catch (const std::exception &) {
+            // Preserve an invalid selection for validation; never silently print another plate.
+        }
+        if (selected && !selected->value.empty() &&
+            std::find(m_cur_custom_plate_ids.begin(), m_cur_custom_plate_ids.end(), selected->value) == m_cur_custom_plate_ids.end()) {
+            m_cur_combox_bed_types.push_back(btPEI);
+            m_cur_custom_plate_ids.push_back(selected->value);
+            p->combo_printer_bed->AppendString(_L("Missing custom plate - select another type"));
         }
     }
     m_last_combo_bedtype_count = p->combo_printer_bed->GetCount();
@@ -12003,6 +12064,7 @@ void Plater::priv::on_select_bed_type(wxCommandEvent &evt)
 {
     ComboBox* combo = static_cast<ComboBox*>(evt.GetEventObject());
     auto        select_bed_type = sidebar->get_cur_select_bed_type();
+    const auto custom_id = sidebar->get_cur_select_custom_plate_id();
     std::string bed_type_name = print_config_def.get("curr_bed_type")->enum_values[(int)select_bed_type - 1];
 
     PresetBundle& preset_bundle = *wxGetApp().preset_bundle;
@@ -12020,7 +12082,9 @@ void Plater::priv::on_select_bed_type(wxCommandEvent &evt)
 
         if (new_bed_type != btCount) {
             BedType old_bed_type = proj_config.opt_enum<BedType>("curr_bed_type");
-            if (old_bed_type != new_bed_type) {
+            const auto *old_custom = proj_config.option<ConfigOptionString>("custom_plate_id");
+            if (old_bed_type != new_bed_type || !old_custom || old_custom->value != custom_id) {
+                proj_config.set_key_value("custom_plate_id", new ConfigOptionString(custom_id));
                 proj_config.set_key_value("curr_bed_type", new ConfigOptionEnum<BedType>(new_bed_type));
 
                 wxGetApp().plater()->update_project_dirty_from_presets();
@@ -12031,13 +12095,14 @@ void Plater::priv::on_select_bed_type(wxCommandEvent &evt)
                 // update app_config
                 AppConfig* app_config = wxGetApp().app_config;
                 app_config->set("curr_bed_type", std::to_string(int(new_bed_type)));
+                app_config->set_printer_setting(preset_bundle.printers.get_selected_preset_name(), "custom_plate_id", custom_id);
                 app_config->set_printer_setting(wxGetApp().preset_bundle->printers.get_selected_preset_name(),
                                                 "curr_bed_type", std::to_string(int(new_bed_type)));
 
                 //update slice status
                 auto plate_list = partplate_list.get_plate_list();
                 for (auto plate : plate_list) {
-                    if (plate->get_bed_type() == btDefault) {
+                    if (plate->get_bed_type() == btDefault || !plate->config()->has("custom_plate_id")) {
                         plate->update_slice_result_valid_state(false);
                     }
                 }

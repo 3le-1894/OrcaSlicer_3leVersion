@@ -1,3 +1,4 @@
+#include "CustomPlateConfig.hpp"
 #include "Config.hpp"
 #include "Exception.hpp"
 #include "Print.hpp"
@@ -210,6 +211,8 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
         // BBS
         "wipe_distance",
         "curr_bed_type",
+        "custom_plate_profiles",
+        "custom_plate_id",
         "nozzle_volume",
         "nozzle_hrc",
         "required_nozzle_HRC",
@@ -1880,8 +1883,20 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
     const ConfigOptionDef* bed_type_def = print_config_def.get("curr_bed_type");
     assert(bed_type_def != nullptr);
 
+    bool has_custom_plate = false;
+    try {
+        has_custom_plate = configured_custom_plate(m_config).has_value();
+        if (has_custom_plate)
+            for (unsigned int id : extruders) {
+                configured_bed_temperature(m_config, id, true, m_config.curr_bed_type);
+                configured_bed_temperature(m_config, id, false, m_config.curr_bed_type);
+            }
+    } catch (const std::exception &e) {
+        return { std::string("Custom build plate: ") + e.what(), nullptr, "custom_plate_id" };
+    }
+
     // ORCA: check if bed type is compatible with all selected filaments
-    if (is_BBL_printer() || m_config.support_multi_bed_types.value) {
+    if (!has_custom_plate && (is_BBL_printer() || m_config.support_multi_bed_types.value)) {
 	    const t_config_enum_values* bed_type_keys_map = bed_type_def->enum_keys_map;
 	    for (unsigned int extruder_id : extruders) {
 	        const ConfigOptionInts* bed_temp_opt = m_config.option<ConfigOptionInts>(get_bed_temp_key(m_config.curr_bed_type));

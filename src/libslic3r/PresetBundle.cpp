@@ -55,6 +55,7 @@ static std::vector<std::string> s_project_options {
     "wipe_tower_x",
     "wipe_tower_y",
     "curr_bed_type",
+    "custom_plate_id",
     "flush_multiplier",
     // Fast-purge mode: project-level purge control, inert at Default.
     "flush_multiplier_fast",
@@ -2928,6 +2929,7 @@ void PresetBundle::load_selections(AppConfig &config, const PresetPreferences& p
         if (saved_bed_type_value > btDefault && saved_bed_type_value < btCount)
             bed_type = static_cast<BedType>(saved_bed_type_value);
         project_config.set_key_value("curr_bed_type", new ConfigOptionEnum<BedType>(bed_type));
+        project_config.set_key_value("custom_plate_id", new ConfigOptionString(config.get_printer_setting(selected_printer.name, "custom_plate_id")));
         config.set("curr_bed_type", std::to_string(static_cast<int>(bed_type)));
     }
     CNumericLocalesSetter locales_setter;
@@ -3128,6 +3130,8 @@ void PresetBundle::export_selections(AppConfig &config)
     config.set_printer_setting(printer_name, PRESET_PRINT_NAME, prints.get_selected_preset_name());
     config.set_printer_setting(printer_name, PRESET_FILAMENT_NAME,     filament_presets.front());
     config.set_printer_setting(printer_name, "curr_bed_type", config.get("curr_bed_type"));
+    if (const auto *id = project_config.option<ConfigOptionString>("custom_plate_id"))
+        config.set_printer_setting(printer_name, "custom_plate_id", id->value);
     for (unsigned i = 1; i < filament_presets.size(); ++i) {
         char name[64];
         assert(!filament_presets[i].empty());

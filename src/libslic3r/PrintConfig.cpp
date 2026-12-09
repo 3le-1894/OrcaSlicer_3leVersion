@@ -1303,6 +1303,19 @@ void PrintConfigDef::init_fff_params()
     def->enum_labels.emplace_back(L("Cool Plate (SuperTack)"));
     def->set_default_value(new ConfigOptionEnum<BedType>(btPC));
 
+    // Printer-owned, versioned custom plate data; separate IDs preserve the built-in BedType ABI.
+    def = this->add("custom_plate_profiles", coString);
+    def->label = L("Custom build plate types");
+    def->tooltip = L("Named Klipper build plates with bed temperatures and print Z adjustments per material type.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionString());
+
+    def = this->add("custom_plate_id", coString);
+    def->label = L("Custom build plate");
+    def->tooltip = L("Stable selection of a custom build plate. Empty uses the built-in plate settings.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionString());
+
     // Orca: allow profile maker to set default bed type in machine profile
     // This option won't be shown in the UI
     def = this->add("default_bed_type", coString);
