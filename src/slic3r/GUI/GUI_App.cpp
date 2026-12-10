@@ -1,3 +1,5 @@
+#include "Mcp/SliceActionEndpoint.hpp"
+#include "Mcp/SliceActionCore.hpp"
 #include "Mcp/InspectionEndpoint.hpp"
 #include "Mcp/InspectionCore.hpp"
 #include <cstdlib>
@@ -1084,6 +1086,7 @@ void GUI_App::post_init()
         }
     }
     start_inspection_endpoint();
+    start_slice_action_endpoint();
     BOOST_LOG_TRIVIAL(info) << "finished post_init";
 //BBS: remove the single instance currently
 #ifdef _WIN32
@@ -1124,6 +1127,22 @@ GUI_App::GUI_App()
     reset_to_active();
 }
 
+void GUI_App::start_slice_action_endpoint()
+{
+    if (m_slice_action_endpoint || !is_editor() || is_closing() || is_recreating_gui())
+        return;
+    try {
+        const auto port = Mcp::SliceActionCore::requested_port(std::getenv("ORCA_MCP_SLICE_PORT"));
+        if (!port) return; // Independent opt-in; never widens the inspection endpoint or its token.
+        auto endpoint = std::make_unique<Mcp::SliceActionEndpoint>();
+        std::string error;
+        if (endpoint->start(*port, error)) m_slice_action_endpoint = std::move(endpoint);
+        else BOOST_LOG_TRIVIAL(warning) << "Slice-only MCP could not start: " << error;
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(warning) << "Slice-only MCP is disabled: " << e.what();
+    }
+}
+
 void GUI_App::start_inspection_endpoint()
 {
     if (m_inspection_endpoint || !is_editor() || is_closing() || is_recreating_gui())
@@ -1145,6 +1164,7 @@ void GUI_App::start_inspection_endpoint()
 
 void GUI_App::shutdown()
 {
+    m_slice_action_endpoint.reset();
     m_inspection_endpoint.reset();
     BOOST_LOG_TRIVIAL(info) << "GUI_App::shutdown enter";
 
@@ -2722,6 +2742,7 @@ bool GUI_App::OnInit()
 
 int GUI_App::OnExit()
 {
+    m_slice_action_endpoint.reset();
     m_inspection_endpoint.reset();
     stop_http_server();
     stop_sync_user_preset();
@@ -4637,6 +4658,7 @@ void release_window_pools();
 void GUI_App::recreate_GUI(const wxString &msg_name)
 {
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "recreate_GUI enter";
+    m_slice_action_endpoint.reset();
     m_inspection_endpoint.reset();
     m_is_recreating_gui = true;
 
@@ -4695,6 +4717,7 @@ void GUI_App::recreate_GUI(const wxString &msg_name)
 
     m_is_recreating_gui = false;
     start_inspection_endpoint();
+    start_slice_action_endpoint();
 
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "recreate_GUI exit";
 }

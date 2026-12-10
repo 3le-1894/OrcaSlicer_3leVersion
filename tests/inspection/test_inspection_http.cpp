@@ -4,6 +4,7 @@
 #include "slic3r/GUI/Mcp/McpHttpServer.hpp"
 #include "slic3r/GUI/Mcp/McpProtocol.hpp"
 #include "slic3r/GUI/Mcp/InspectionCore.hpp"
+#include "slic3r/GUI/Mcp/SliceActionCore.hpp"
 #include "slic3r/GUI/Mcp/McpToken.hpp"
 #include <boost/filesystem.hpp>
 
@@ -299,6 +300,30 @@ TEST_CASE("Authenticated HTTP reaches only cached inspection commands", "[Inspec
     request.body = R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"app_state","arguments":{}}})";
     REQUIRE(json::parse(send(server.port(), request).body).at("result").at("isError") == true);
     server.stop();
+}
+
+TEST_CASE("the action HTTP endpoint accepts its own token and queues once without a GUI wait", "[SliceActions][McpHttp]")
+{
+    using nlohmann::json;
+    SliceActionCore core("session"); core.publish({4, 1, {}});
+    McpProtocol protocol(core.catalog(), core, {});
+    McpHttpServer server("separate-action-token", [&](const PostRequest& r) { return protocol.handle_post(r); });
+    std::string error; REQUIRE(server.start(0, error));
+    Request req;
+    req.body = R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"plate_slice","arguments":{"request_id":"one","plate":1,"context":"session:4"}}})";
+    REQUIRE(send(server.port(), req).status == 401); // Inspection credential is not sufficient.
+    REQUIRE_FALSE(core.take_start());
+    req.token = "separate-action-token";
+    for (int retry = 0; retry < 2; ++retry) {
+        const auto response = send(server.port(), req);
+        REQUIRE(response.status == 200);
+        const auto result = json::parse(response.body).at("result");
+        REQUIRE_FALSE(result.value("isError", false));
+        const auto data = json::parse(result.at("content")[0].at("text").get<std::string>());
+        REQUIRE(data.at("state") == "queued");
+    }
+    REQUIRE(core.take_start()); REQUIRE_FALSE(core.take_start());
+    core.stop(); server.stop();
 }
 
 TEST_CASE("A second startup with a conflicting port preserves the serving token", "[Inspection][McpHttp][Regression]")

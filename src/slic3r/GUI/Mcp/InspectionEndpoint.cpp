@@ -13,8 +13,7 @@
 #include <boost/filesystem/path.hpp>
 #include <stdexcept>
 #include <wx/thread.h>
-#include <wx/dialog.h>
-#include <wx/toplevel.h>
+#include "ModalGuard.hpp"
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -140,11 +139,10 @@ void InspectionEndpoint::refresh()
         return;
     }
     // Do not inspect an owner paused in a nested modal transaction.
-    for (auto* window : wxTopLevelWindows)
-        if (const auto* dialog = dynamic_cast<wxDialog*>(window); dialog && dialog->IsModal()) {
-            m_core->invalidate();
-            return;
-        }
+    if (native_modal_open()) {
+        m_core->invalidate();
+        return;
+    }
     try {
         m_core->publish(capture());
     } catch (const std::exception&) {

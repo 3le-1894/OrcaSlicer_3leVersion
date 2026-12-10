@@ -1,5 +1,6 @@
 #ifndef slic3r_GUI_BackgroundSlicingProcess_hpp_
 #define slic3r_GUI_BackgroundSlicingProcess_hpp_
+#include <cstdint>
 
 #include <string>
 #include <atomic>
@@ -48,6 +49,8 @@ public:
 	SlicingProcessCompletedEvent(wxEventType eventType, int winid, StatusType status, std::exception_ptr exception) :
 		wxEvent(winid, eventType), m_status(status), m_exception(exception) {}
 	virtual wxEvent* Clone() const { return new SlicingProcessCompletedEvent(*this); }
+    uint64_t run_id() const { return m_run_id; }
+    void set_run_id(uint64_t id) { m_run_id = id; }
 
 	StatusType 	status()    const { return m_status; }
 	bool 		finished()  const { return m_status == Finished; }
@@ -65,6 +68,7 @@ public:
     std::pair<std::string, std::vector<size_t>> format_error_message() const;
 
 private:
+    uint64_t m_run_id = 0;
 	StatusType 			m_status;
 	std::exception_ptr 	m_exception;
 };
@@ -130,6 +134,8 @@ public:
 
 	// Start the background processing. Returns false if the background processing was already running.
 	bool start();
+    // UI-only; incremented under m_mutex before waking the worker, stamped on completion there.
+    uint64_t run_id() const { return m_calculator_generation; }
 	// Cancel the background processing. Returns false if the background processing was not running.
 	// A stopped background processing may be restarted with start().
 	bool stop();

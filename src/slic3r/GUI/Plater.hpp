@@ -1,6 +1,8 @@
 #ifndef slic3r_Plater_hpp_
 #define slic3r_Plater_hpp_
 
+#include "Mcp/SliceOwner.hpp"
+
 #include <memory>
 #include <vector>
 #include <boost/filesystem/path.hpp>
@@ -557,6 +559,12 @@ public:
     bool has_toolpaths_to_export() const;
     void export_toolpaths_to_obj() const;
     void reslice();
+    // UI thread only. No selection changes, uploads, exports or adoption of other work.
+    Mcp::SliceContext mcp_slice_context() const;
+    Mcp::SliceResult mcp_start_slice(uint64_t revision, int plate);
+    Mcp::SliceResult mcp_slice_result() const;
+    Mcp::SliceResult mcp_cancel_slice();
+    void mcp_release_slice();
     void reslice_SLA_supports(const ModelObject &object, bool postpone_error_messages = false);
     void reslice_SLA_hollowing(const ModelObject &object, bool postpone_error_messages = false);
     void reslice_SLA_until_step(SLAPrintObjectStep step, const ModelObject &object, bool postpone_error_messages = false);

@@ -14,6 +14,6 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     enable_testing()
 endif()
 
-add_executable(inspection_tests test_inspection.cpp test_inspection_http.cpp)
+add_executable(inspection_tests test_inspection.cpp test_inspection_http.cpp test_slice_actions.cpp)
 target_link_libraries(inspection_tests PRIVATE libslic3r_inspection Catch2::Catch2WithMain)
 add_test(NAME inspection_tests COMMAND inspection_tests)

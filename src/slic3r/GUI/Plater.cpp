@@ -6899,6 +6899,8 @@ struct Plater::priv
     bool m_ignore_event{false};
     bool m_slice_all{false};
     bool m_is_slicing {false};
+    Mcp::SliceOwner mcp_slice_owner;
+    bool mcp_slice_starting = false;
     // Missing-plugin set signatures (sorted full refs joined by '\n'), one per notification. They
     // gate plugin-load re-validation and avoid needlessly recreating the notification when the set
     // is unchanged. Whether missing plugins block slicing is derived directly from PluginResolver
@@ -7293,6 +7295,7 @@ struct Plater::priv
     //BBS: GUI refactor: GLToolbar
     void on_action_open_project(SimpleEvent&);
     void on_action_slice_plate(SimpleEvent&);
+    void prepare_single_plate_slice();
     void on_action_slice_all(SimpleEvent&);
     void on_action_publish(wxCommandEvent &evt);
     void on_action_print_plate(SimpleEvent&);
@@ -8045,6 +8048,7 @@ Plater::priv::~priv()
 
 void Plater::priv::update(unsigned int flags)
 {
+    mcp_slice_owner.changed();
     // the following line, when enabled, causes flickering on NVIDIA graphics cards
 //    wxWindowUpdateLocker freeze_guard(q);
 #ifdef SUPPORT_AUTOCENTER
@@ -10178,6 +10182,7 @@ void Plater::priv::delete_all_objects_from_model()
 
 void Plater::priv::reset(bool apply_presets_change)
 {
+    mcp_slice_owner.changed();
     CalculatorMutationGuard calculator_transaction(calculator_mutation_depth);
     ++calculator_epoch;
     Plater::TakeSnapshot snapshot(q, _u8L("Reset Project"), UndoRedo::SnapshotType::ProjectSeparator);
@@ -10380,6 +10385,7 @@ void Plater::priv::scale_selection_to_fit_print_volume()
 
 void Plater::priv::schedule_background_process()
 {
+    mcp_slice_owner.changed();
     delayed_error_message.clear();
     // Trigger the timer event after 0.5s
     this->background_process_timer.Start(500, wxTIMER_ONE_SHOT);
@@ -10619,6 +10625,7 @@ void Plater::priv::process_validation_warnings(const std::vector<StringObjectExc
 // Returns a bitmask of UpdateBackgroundProcessReturnState.
 unsigned int Plater::priv::update_background_process(bool force_validation, bool postpone_error_messages, bool switch_print)
 {
+    if (!mcp_slice_starting) mcp_slice_owner.changed();
     // bitmap of enum UpdateBackgroundProcessReturnState
     unsigned int return_state = 0;
 
@@ -10838,6 +10845,7 @@ unsigned int Plater::priv::update_background_process(bool force_validation, bool
 // Restart background processing thread based on a bitmask of UpdateBackgroundProcessReturnState.
 bool Plater::priv::restart_background_process(unsigned int state)
 {
+    if (!mcp_slice_starting) mcp_slice_owner.changed();
     if (!m_worker.is_idle()) {
         // Avoid a race condition
         BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(", Line %1%: ui jobs running, return false")%__LINE__;
@@ -12568,6 +12576,9 @@ bool Plater::priv::warnings_dialog()
 //BBS: add project slice logic
 void Plater::priv::on_process_completed(SlicingProcessCompletedEvent &evt)
 {
+    // Only the actual worker stamps a run ID. Synthetic/late callbacks cannot complete our job.
+    if (!m_ignore_event)
+        mcp_slice_owner.complete(evt.run_id(), evt.success(), evt.cancelled());
     BOOST_LOG_TRIVIAL(debug) << __FUNCTION__ << boost::format(": enter, m_ignore_event %1%, status %2%")%m_ignore_event %evt.status();
     //BBS:ignore cancel event for some special case
     if (m_ignore_event)
@@ -12829,20 +12840,25 @@ void Plater::priv::on_action_open_project(SimpleEvent&)
     }
 }
 
+void Plater::priv::prepare_single_plate_slice()
+{
+    const Slic3r::DynamicPrintConfig& config = wxGetApp().preset_bundle->full_config();
+    auto& print = q->get_partplate_list().get_current_fff_print();
+    Model::setExtruderParams(config, wxGetApp().preset_bundle->filament_presets.size());
+    Model::setPrintSpeedTable(config, print.config());
+    // These are historical modes, not busy indicators. A prior completed Slice All must not
+    // make a later selected-plate request continue onto other plates.
+    m_slice_all = false;
+    m_slice_all_only_has_gcode = false;
+    m_cur_slice_plate = partplate_list.get_curr_plate_index();
+}
+
 //BBS: GUI refactor: slice plate
 void Plater::priv::on_action_slice_plate(SimpleEvent&)
 {
     if (q != nullptr) {
         BOOST_LOG_TRIVIAL(debug) << __FUNCTION__ << ":received slice plate event\n" ;
-        //BBS update extruder params and speed table before slicing
-        const Slic3r::DynamicPrintConfig& config = wxGetApp().preset_bundle->full_config();
-        auto& print = q->get_partplate_list().get_current_fff_print();
-        auto print_config = print.config();
-        int numExtruders = wxGetApp().preset_bundle->filament_presets.size();
-
-        Model::setExtruderParams(config, numExtruders);
-        Model::setPrintSpeedTable(config, print_config);
-        m_slice_all = false;
+        prepare_single_plate_slice();
         q->reslice();
         q->select_view_3D("Preview");
     }
@@ -14399,6 +14415,7 @@ int Plater::priv::get_active_snapshot_index()
 
 void Plater::priv::take_snapshot(const std::string& snapshot_name, const UndoRedo::SnapshotType snapshot_type)
 {
+    mcp_slice_owner.changed();
     if (m_prevent_snapshots > 0)
         return;
     assert(m_prevent_snapshots >= 0);
@@ -20328,9 +20345,111 @@ bool Plater::is_multi_extruder_ams_empty()
     return true;
 }
 
+Mcp::SliceContext Plater::mcp_slice_context() const
+{
+    wxASSERT(wxIsMainThread());
+    auto* plate = p->partplate_list.get_curr_plate();
+    Mcp::SliceContext out{p->mcp_slice_owner.revision(), p->partplate_list.get_curr_plate_index() + 1, {}};
+    auto& app = wxGetApp();
+    if (app.is_closing() || app.is_recreating_gui() || !app.preset_bundle || p->calculator_mutation_depth != 0)
+        out.refusal = "gui_unavailable";
+    else if (p->printer_technology != ptFFF || m_only_gcode)
+        out.refusal = "fff_project_required";
+    else if (!plate || !plate->has_printable_instances())
+        out.refusal = "empty_plate";
+    else if (!p->m_worker.is_idle() || p->background_process.running() || p->m_is_slicing ||
+             p->background_process.is_export_scheduled() ||
+             p->background_process.is_upload_scheduled() || p->m_is_publishing || m_tracking_popup_menu)
+        out.refusal = "native_busy";
+    else if (p->background_process_timer.IsRunning() || p->auto_reslice_pending || p->auto_reslice_timer.IsRunning())
+        out.refusal = "native_update_pending";
+    else if (p->view3D->is_dragging() || p->view3D->get_canvas3d()->get_gizmos_manager().is_in_editing_mode())
+        out.refusal = "editing_in_progress";
+    else if (p->sidebar->has_broken_mixed_filament())
+        out.refusal = "broken_filament_identity";
+    else if (plugins_block_slicing())
+        out.refusal = "missing_required_plugins";
+    else if (p->process_completed_with_error == p->partplate_list.get_curr_plate_index())
+        out.refusal = "native_validation_error";
+    else {
+        // The normal native slice/finalization path can execute these hooks. Refuse them in
+        // this first action scope instead of stripping config or bypassing native validation.
+        const auto config = app.preset_bundle->full_config(false);
+        for (const char* key : {"post_process", "slicing_pipeline_plugin"})
+            if (const auto* values = config.option<ConfigOptionStrings>(key); values && !values->values.empty())
+                out.refusal = "configured_processing_hooks_unsupported";
+    }
+    return out;
+}
+
+Mcp::SliceResult Plater::mcp_start_slice(uint64_t revision, int plate)
+{
+    wxASSERT(wxIsMainThread());
+    const auto context = mcp_slice_context();
+    if (revision != context.revision || plate != context.plate)
+        return {Mcp::SliceState::Superseded, "context_changed_before_start", 0};
+    if (!context.refusal.empty())
+        return {Mcp::SliceState::Failed, context.refusal, 0};
+    if (refresh_missing_plugin_block())
+        return {Mcp::SliceState::Failed, "missing_required_plugins", 0};
+    p->mcp_slice_owner.begin();
+    const auto before = p->background_process.run_id();
+    struct Starting {
+        bool& flag;
+        explicit Starting(bool& value) : flag(value) { flag = true; }
+        ~Starting() { flag = false; }
+    } starting(p->mcp_slice_starting);
+    try {
+        // Enter the same guarded native path as the Slice button. Its apply/validate preserves
+        // filament/nozzle identity and custom plate temperatures/Z; no alternate print config.
+        p->prepare_single_plate_slice();
+        reslice();
+        const auto after = p->background_process.run_id();
+        if (after != before)
+            p->mcp_slice_owner.started(after);
+        else if (p->partplate_list.get_curr_plate()->is_slice_result_valid() && p->background_process.finished())
+            p->mcp_slice_owner.finish(Mcp::SliceState::AlreadySliced, "no_new_native_run");
+        else
+            p->mcp_slice_owner.finish(Mcp::SliceState::Failed, "native_did_not_start");
+    } catch (...) {
+        // The native entry may already have started work. Do not claim a safe-to-retry failure,
+        // return exception text/macros, or cancel an unqualified task during unwinding.
+        p->mcp_slice_owner.finish(Mcp::SliceState::Indeterminate, "native_start_exception_inspect_before_retry");
+    }
+    return p->mcp_slice_owner.result();
+}
+
+Mcp::SliceResult Plater::mcp_slice_result() const
+{
+    wxASSERT(wxIsMainThread());
+    p->mcp_slice_owner.observe(p->background_process.run_id(), p->background_process.running());
+    return p->mcp_slice_owner.result();
+}
+
+Mcp::SliceResult Plater::mcp_cancel_slice()
+{
+    wxASSERT(wxIsMainThread());
+    auto result = mcp_slice_result();
+    if (!p->mcp_slice_owner.owns(p->background_process.run_id()))
+        return result; // Never stop a replacement/manual run.
+    const auto state = p->background_process.state();
+    if (state == BackgroundSlicingProcess::STATE_STARTED || state == BackgroundSlicingProcess::STATE_RUNNING) {
+        p->mcp_slice_owner.request_cancel();
+        p->background_process.stop(); // Same cancellation path as the native progress notification.
+    }
+    return p->mcp_slice_owner.result(); // A finished worker awaits its stamped native callback.
+}
+
+void Plater::mcp_release_slice()
+{
+    wxASSERT(wxIsMainThread());
+    p->mcp_slice_owner.finish(Mcp::SliceState::Indeterminate, "endpoint_stopped_native_work_not_cancelled");
+}
+
 //BBS: add multiple plate reslice logic
 void Plater::reslice()
 {
+    if (!p->mcp_slice_starting) p->mcp_slice_owner.changed();
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(", Line %1%: enter, process_completed_with_error=%2%")%__LINE__ %p->process_completed_with_error;
     // There is "invalid data" button instead "slice now"
     if (p->process_completed_with_error == p->partplate_list.get_curr_plate_index())
@@ -21104,6 +21223,7 @@ void Plater::config_change_notification(const DynamicPrintConfig &config, const 
 
 void Plater::on_config_change(const DynamicPrintConfig &config)
 {
+    p->mcp_slice_owner.changed();
     bool update_scheduled = false;
     bool bed_shape_changed = false;
     //bool print_sequence_changed = false;

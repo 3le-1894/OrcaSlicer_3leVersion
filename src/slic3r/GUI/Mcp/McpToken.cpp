@@ -101,9 +101,9 @@ std::string random_token()
     return out;
 }
 
-fs::path mcp_dir(const fs::path& datadir)
+fs::path mcp_dir(const fs::path& datadir, CredentialScope scope)
 {
-    const fs::path dir = datadir / "mcp-inspection";
+    const fs::path dir = datadir / (scope == CredentialScope::Inspection ? "mcp-inspection" : "mcp-slice-actions");
 #ifndef _WIN32
     // Atomic private creation: another startup must never observe a freshly made 0755 directory.
     if (::mkdir(dir.string().c_str(), 0700) != 0 && errno != EEXIST)
@@ -163,9 +163,9 @@ bool write_private_file(const fs::path& path, const std::string& content, std::s
     return true;
 }
 
-std::string load_or_create_token(const fs::path& datadir, std::string& err)
+std::string load_or_create_token(const fs::path& datadir, std::string& err, CredentialScope scope)
 {
-    const fs::path file = mcp_dir(datadir) / "token";
+    const fs::path file = mcp_dir(datadir, scope) / "token";
     const auto read_token = [&]() -> std::string {
         require_private(file, false);
         boost::nowide::ifstream in(path_to_utf8(file).c_str());
@@ -195,44 +195,44 @@ std::string load_or_create_token(const fs::path& datadir, std::string& err)
     return read_token();
 }
 
-std::string regenerate_token(const fs::path& datadir, std::string& err)
+std::string regenerate_token(const fs::path& datadir, std::string& err, CredentialScope scope)
 {
     const std::string token = random_token();
-    if (!write_private_file(mcp_dir(datadir) / "token", token + "\n", err))
+    if (!write_private_file(mcp_dir(datadir, scope) / "token", token + "\n", err))
         return {};
     return token;
 }
 
-fs::path discovery_path(const fs::path& datadir) { return datadir / "mcp-inspection" / "server.json"; }
+fs::path discovery_path(const fs::path& datadir, CredentialScope scope) { return datadir / (scope == CredentialScope::Inspection ? "mcp-inspection" : "mcp-slice-actions") / "server.json"; }
 
-bool write_discovery(const fs::path& datadir, const nlohmann::json& info, std::string& err)
+bool write_discovery(const fs::path& datadir, const nlohmann::json& info, std::string& err, CredentialScope scope)
 {
-    mcp_dir(datadir);
-    return write_private_file(discovery_path(datadir), info.dump(2) + "\n", err);
+    mcp_dir(datadir, scope);
+    return write_private_file(discovery_path(datadir, scope), info.dump(2) + "\n", err);
 }
 
-nlohmann::json load_discovery(const fs::path& datadir)
+nlohmann::json load_discovery(const fs::path& datadir, CredentialScope scope)
 {
-    boost::nowide::ifstream in(path_to_utf8(discovery_path(datadir)).c_str());
+    boost::nowide::ifstream in(path_to_utf8(discovery_path(datadir, scope)).c_str());
     if (!in)
         return nullptr;
     nlohmann::json info = nlohmann::json::parse(in, nullptr, false);
     return info.is_object() ? info : nlohmann::json();
 }
 
-void remove_discovery(const fs::path& datadir)
+void remove_discovery(const fs::path& datadir, CredentialScope scope)
 {
     // A file that does not parse names no owner and is removed.
-    const nlohmann::json info = load_discovery(datadir);
+    const nlohmann::json info = load_discovery(datadir, scope);
     if (info.is_object() && info.value("pid", 0) != current_pid())
         return;
     boost::system::error_code ec;
-    fs::remove(discovery_path(datadir), ec);
+    fs::remove(discovery_path(datadir, scope), ec);
 }
 
-bool discovery_held_by_other(const fs::path& datadir, int port)
+bool discovery_held_by_other(const fs::path& datadir, int port, CredentialScope scope)
 {
-    const nlohmann::json info = load_discovery(datadir);
+    const nlohmann::json info = load_discovery(datadir, scope);
     if (!info.is_object() || info.value("port", 0) != port)
         return false;
     const int pid = info.value("pid", 0);
