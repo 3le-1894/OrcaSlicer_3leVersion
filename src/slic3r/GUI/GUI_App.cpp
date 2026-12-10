@@ -1,3 +1,6 @@
+#include "Mcp/InspectionEndpoint.hpp"
+#include "Mcp/InspectionCore.hpp"
+#include <cstdlib>
 #include "ExportPresetBundleDialog.hpp"
 #include "OrcaCloudServiceAgent.hpp"
 #include "libslic3r/Technologies.hpp"
@@ -1080,6 +1083,7 @@ void GUI_App::post_init()
            }
         }
     }
+    start_inspection_endpoint();
     BOOST_LOG_TRIVIAL(info) << "finished post_init";
 //BBS: remove the single instance currently
 #ifdef _WIN32
@@ -1120,8 +1124,28 @@ GUI_App::GUI_App()
     reset_to_active();
 }
 
+void GUI_App::start_inspection_endpoint()
+{
+    if (m_inspection_endpoint || !is_editor() || is_closing() || is_recreating_gui())
+        return;
+    try {
+        const auto port = Mcp::InspectionCore::requested_port(std::getenv("ORCA_MCP_INSPECTION_PORT"));
+        if (!port)
+            return; // Default off: no timer, socket, token, cache or changes to plugin initialization.
+        auto endpoint = std::make_unique<Mcp::InspectionEndpoint>();
+        std::string error;
+        if (endpoint->start(*port, error))
+            m_inspection_endpoint = std::move(endpoint);
+        else
+            BOOST_LOG_TRIVIAL(warning) << "Inspection-only MCP could not start: " << error;
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(warning) << "Inspection-only MCP is disabled: " << e.what();
+    }
+}
+
 void GUI_App::shutdown()
 {
+    m_inspection_endpoint.reset();
     BOOST_LOG_TRIVIAL(info) << "GUI_App::shutdown enter";
 
 	if (m_removable_drive_manager) {
@@ -2698,6 +2722,7 @@ bool GUI_App::OnInit()
 
 int GUI_App::OnExit()
 {
+    m_inspection_endpoint.reset();
     stop_http_server();
     stop_sync_user_preset();
 
@@ -4612,6 +4637,7 @@ void release_window_pools();
 void GUI_App::recreate_GUI(const wxString &msg_name)
 {
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "recreate_GUI enter";
+    m_inspection_endpoint.reset();
     m_is_recreating_gui = true;
 
 
@@ -4668,6 +4694,7 @@ void GUI_App::recreate_GUI(const wxString &msg_name)
     update_publish_status();
 
     m_is_recreating_gui = false;
+    start_inspection_endpoint();
 
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "recreate_GUI exit";
 }
@@ -4982,7 +5009,9 @@ void GUI_App::get_login_info(const std::string& provider/* = ORCA_CLOUD_PROVIDER
             wxString    strJS      = wxString::Format("window.postMessage(%s)", from_u8(logout_cmd));
             GUI::wxGetApp().run_script(strJS);
         }
-        mainframe->m_webview->SetLoginPanelVisibility(true);
+        // Like run_script(), tolerate a web callback before MainFrame is published.
+        if (mainframe && mainframe->m_webview)
+            mainframe->m_webview->SetLoginPanelVisibility(true);
     }
 }
 

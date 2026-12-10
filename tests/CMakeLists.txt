@@ -86,3 +86,7 @@ add_subdirectory(sla_print)
 add_subdirectory(filament_group)
 
 
+
+if(SLIC3R_GUI)
+    add_subdirectory(inspection)
+endif()

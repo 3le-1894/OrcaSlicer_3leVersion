@@ -69,6 +69,8 @@ class TaskManager;
 
 namespace GUI{
 
+namespace Mcp { class InspectionEndpoint; }
+
 class RemovableDriveManager;
 class OtherInstanceMessageHandler;
 class MainFrame;
@@ -244,6 +246,8 @@ private:
     bool            m_app_conf_exists{ false };
     EAppMode        m_app_mode{ EAppMode::Editor };
     bool            m_is_recreating_gui{ false };
+    std::unique_ptr<Mcp::InspectionEndpoint> m_inspection_endpoint;
+    void start_inspection_endpoint();
 #ifdef __linux__
     bool            m_opengl_initialized{ false };
 #endif

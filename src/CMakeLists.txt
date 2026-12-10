@@ -14,6 +14,8 @@ find_package(libnoise REQUIRED)
 add_subdirectory(libslic3r)
 
 if (SLIC3R_GUI)
+    # Inspection transport/catalog have no wx/Python dependency.
+    add_subdirectory(libslic3r_inspection)
     add_subdirectory(glad)
     # imgui, imguizmo, and hidapi are now included from deps_src
     add_subdirectory(libvgcode)
