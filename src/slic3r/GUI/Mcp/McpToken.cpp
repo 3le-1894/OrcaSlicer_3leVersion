@@ -103,7 +103,8 @@ std::string random_token()
 
 fs::path mcp_dir(const fs::path& datadir, CredentialScope scope)
 {
-    const fs::path dir = datadir / (scope == CredentialScope::Inspection ? "mcp-inspection" : "mcp-slice-actions");
+    const fs::path dir = datadir / (scope == CredentialScope::Inspection ? "mcp-inspection" :
+        scope == CredentialScope::SliceActions ? "mcp-slice-actions" : "mcp-process-actions");
 #ifndef _WIN32
     // Atomic private creation: another startup must never observe a freshly made 0755 directory.
     if (::mkdir(dir.string().c_str(), 0700) != 0 && errno != EEXIST)
@@ -203,7 +204,8 @@ std::string regenerate_token(const fs::path& datadir, std::string& err, Credenti
     return token;
 }
 
-fs::path discovery_path(const fs::path& datadir, CredentialScope scope) { return datadir / (scope == CredentialScope::Inspection ? "mcp-inspection" : "mcp-slice-actions") / "server.json"; }
+fs::path discovery_path(const fs::path& datadir, CredentialScope scope) { return datadir / (scope == CredentialScope::Inspection ? "mcp-inspection" :
+        scope == CredentialScope::SliceActions ? "mcp-slice-actions" : "mcp-process-actions") / "server.json"; }
 
 bool write_discovery(const fs::path& datadir, const nlohmann::json& info, std::string& err, CredentialScope scope)
 {

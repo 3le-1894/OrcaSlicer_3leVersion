@@ -1,3 +1,5 @@
+#include "Mcp/ProcessEditGuard.hpp"
+#include "Mcp/ProcessTransaction.hpp"
 // #include "libslic3r/GCodeSender.hpp"
 //#include "slic3r/Utils/Serial.hpp"
 #include "Tab.hpp"
@@ -1561,6 +1563,75 @@ void Tab::load_config(const DynamicPrintConfig& config)
         reload_config();
         update();
     }
+}
+
+Mcp::ProcessResult Tab::apply_project_process_changes(const nlohmann::json& changes, const Mcp::ProcessContext& context)
+{
+    wxASSERT(wxIsMainThread());
+    if (m_type != Preset::TYPE_PRINT || !m_config || !m_preset_bundle || !wxGetApp().plater() ||
+        m_config != &m_preset_bundle->prints.get_edited_preset().config)
+        return {"rejected", "global_process_tab_required"};
+    if (m_update_cnt != 0 || m_postpone_update_ui)
+        return {"rejected", "native_process_update_pending"};
+    // Recheck typed policy here too. This helper is not a generic config-writing API.
+    if (!context.refusal.empty()) return {"rejected", context.refusal};
+    if (auto error = Mcp::validate_process_changes(changes, context); !error.empty()) return {"rejected", error};
+    const auto values = Mcp::serialize_process_changes(changes);
+    DynamicPrintConfig before(*m_config), scratch(before);
+    try {
+        for (const auto& kv : values) scratch.set_deserialize_strict(kv.first, kv.second);
+        auto full = m_preset_bundle->full_config(false);
+        for (const auto& kv : values) full.set_key_value(kv.first, scratch.option(kv.first)->clone());
+        if (!full.validate(/*under_cli=*/true).empty()) return {"rejected", "native_validation_failed"};
+    } catch (...) { return {"rejected", "native_preflight_failed"}; }
+    if (before.diff(scratch).empty()) return {"unchanged", "already_set", context.values, context.values};
+    const auto manipulation_before = m_config_manipulation;
+    const int update_count_before = m_update_cnt;
+    const std::string printer_before = m_preset_bundle->printers.get_edited_preset().name;
+    const std::string process_before = m_preset_bundle->prints.get_edited_preset().name;
+    auto identity_matches = [&] {
+        return printer_before == m_preset_bundle->printers.get_edited_preset().name &&
+               process_before == m_preset_bundle->prints.get_edited_preset().name &&
+               m_config == &m_preset_bundle->prints.get_edited_preset().config;
+    };
+    Mcp::ProcessEditDialogGuard no_dialogs;
+    const auto outcome = Mcp::process_transaction([&] {
+        // Stage the whole validated batch so callbacks never observe half of a request.
+        *m_config = scratch;
+        for (const auto& kv : values) {
+            Page* page = nullptr;
+            if (Field* field = get_field(kv.first, &page)) {
+                page->reload_config(); field->field_changed();
+            } else {
+                bool committed = false;
+                for (const auto& candidate : m_pages) {
+                    for (const auto& group : candidate->m_optgroups)
+                        if (group->commit_process_config_value(kv.first)) { committed = true; break; }
+                    if (committed) break;
+                }
+                if (!committed) throw std::runtime_error("process_callback_unavailable");
+            }
+        }
+        reload_config(); update_dirty(); update();
+        // Unexpected dependent normalization is outside this bounded operation.
+        if (!identity_matches() || !scratch.diff(*m_config).empty())
+            throw std::runtime_error("process_callback_changed_other_settings");
+    }, [&] {
+        *m_config = before;
+        m_config_manipulation = manipulation_before;
+        m_update_cnt = update_count_before;
+        reload_config(); update_dirty(); update();
+    }, [&] { return identity_matches() && before.diff(*m_config).empty() && m_update_cnt == update_count_before; });
+    if (outcome != Mcp::ProcessTransaction::Applied) {
+        // Even a throwing rollback must not leave re-entrancy/dialog bookkeeping stuck.
+        *m_config = before;
+        m_config_manipulation = manipulation_before;
+        m_update_cnt = update_count_before;
+    }
+    return {outcome == Mcp::ProcessTransaction::Applied ? "applied" :
+            outcome == Mcp::ProcessTransaction::Restored ? "restored" : "indeterminate",
+            outcome == Mcp::ProcessTransaction::Applied ? "project_process_updated" : "native_callback_did_not_complete",
+            context.values, nlohmann::json::object(), true};
 }
 
 // Reload current $self->{config} (aka $self->{presets}->edited_preset->config) into the UI fields.

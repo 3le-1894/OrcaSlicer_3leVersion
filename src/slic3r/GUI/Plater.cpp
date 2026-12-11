@@ -6900,6 +6900,9 @@ struct Plater::priv
     bool m_slice_all{false};
     bool m_is_slicing {false};
     Mcp::SliceOwner mcp_slice_owner;
+    unsigned mcp_process_mutation_depth = 0;
+    mutable std::string mcp_process_fingerprint;
+    mutable uint64_t mcp_process_revision = 0;
     bool mcp_slice_starting = false;
     // Missing-plugin set signatures (sorted full refs joined by '\n'), one per notification. They
     // gate plugin-load re-validation and avoid needlessly recreating the notification when the set
@@ -20343,6 +20346,132 @@ bool Plater::is_multi_extruder_ams_empty()
         }
     }
     return true;
+}
+
+bool Plater::mcp_process_editing() const { return p->mcp_process_mutation_depth != 0; }
+
+Mcp::ProcessContext Plater::mcp_process_context() const
+{
+    wxASSERT(wxIsMainThread());
+    Mcp::ProcessContext out;
+    auto& app = wxGetApp();
+    if (app.is_closing() || app.is_recreating_gui() || !app.preset_bundle || !app.app_config || p->calculator_mutation_depth) {
+        out.refusal = "gui_unavailable"; return out;
+    }
+    // Slice admission contains the same identity/worker/plugin/edit guards. Empty models
+    // are valid for process editing; no native validation-error bypass is permitted.
+    out.refusal = mcp_slice_context().refusal;
+    if (out.refusal == "empty_plate") {
+        // Empty-plate check precedes other checks in slice admission: independently test
+        // those conditions below rather than treating empty as automatically ready.
+        out.refusal.clear();
+        if (!p->m_worker.is_idle() || p->background_process.running() || p->m_is_slicing ||
+            p->background_process.is_export_scheduled() || p->background_process.is_upload_scheduled() ||
+            p->m_is_publishing || m_tracking_popup_menu) out.refusal = "native_busy";
+        else if (p->background_process_timer.IsRunning() || p->auto_reslice_pending || p->auto_reslice_timer.IsRunning()) out.refusal = "native_update_pending";
+        else if (p->view3D->is_dragging() || p->view3D->get_canvas3d()->get_gizmos_manager().is_in_editing_mode()) out.refusal = "editing_in_progress";
+        else if (p->sidebar->has_broken_mixed_filament()) out.refusal = "broken_filament_identity";
+        else if (plugins_block_slicing()) out.refusal = "missing_required_plugins";
+        else if (p->process_completed_with_error == p->partplate_list.get_curr_plate_index()) out.refusal = "native_validation_error";
+    }
+    if (app.app_config->get("background_processing") == "1" || app.app_config->get_bool("auto_slice_after_change"))
+        out.refusal = "disable_automatic_slicing_before_process_edits";
+    auto& bundle = *app.preset_bundle;
+    const auto& process = bundle.prints.get_edited_preset();
+    const auto& printer = bundle.printers.get_edited_preset();
+    auto full = bundle.full_config(false);
+    for (const char* key : {"post_process", "slicing_pipeline_plugin"})
+        if (const auto* values = full.option<ConfigOptionStrings>(key); values && !values->values.empty())
+            out.refusal = "configured_processing_hooks_unsupported";
+    // Length-delimited private fingerprint includes composed filament/plate config and
+    // the native revision; arbitrary config/G-code never appears in a tool response.
+    std::string fingerprint;
+    auto append = [&](const std::string& v) {
+        const size_t limit = 2u << 20;
+        if (v.size() > limit || fingerprint.size() + v.size() + 32 > limit) return false;
+        fingerprint += std::to_string(v.size()) + ":" + v;
+        return true;
+    };
+    if (!append(printer.name) || !append(process.name) || !append(std::to_string(p->mcp_slice_owner.revision()))) {
+        out.refusal = "configuration_too_large"; return out;
+    }
+    for (const auto& key : full.keys())
+        if (!append(key) || !append(full.option(key)->serialize())) {
+            out.refusal = "configuration_too_large"; return out;
+        }
+    if (fingerprint != p->mcp_process_fingerprint) { p->mcp_process_fingerprint = std::move(fingerprint); ++p->mcp_process_revision; }
+    out.revision = p->mcp_process_revision;
+    if (printer.name.size() > 4096 || process.name.size() > 4096) { out.refusal = "identity_too_large"; return out; }
+    out.identity = {{"printer", printer.name}, {"process", process.name}};
+    for (const auto& key : Mcp::process_edit_keys()) {
+        const auto* option = process.config.option(key);
+        const auto* def = process.config.def()->get(key);
+        if (!option || !def) { out.refusal = "definition_unavailable"; continue; }
+        const auto serialized = option->serialize();
+        if (def->type == coEnum) {
+            out.values[key] = serialized;
+            out.definitions[key] = {{"type","enum"},{"enum",def->enum_values}};
+        } else if (def->type == coInt) {
+            out.values[key] = process.config.opt_int(key);
+            out.definitions[key] = {{"type","integer"},{"minimum",def->min},{"maximum",std::min(double(def->max),1000.)}};
+        } else if (def->type == coFloat || def->type == coPercent) {
+            const auto* number = dynamic_cast<const ConfigOptionFloat*>(option);
+            if (!number || !std::isfinite(number->value)) { out.refusal = "invalid_native_number"; continue; }
+            const double value = number->value;
+            double low = def->min, high = def->max;
+            if (key == "layer_height") {
+                low = std::max(low, 0.001);
+                const auto& nozzles = printer.config.option<ConfigOptionFloats>("nozzle_diameter")->values;
+                const auto& min = printer.config.option<ConfigOptionFloats>("min_layer_height")->values;
+                const auto& max = printer.config.option<ConfigOptionFloats>("max_layer_height")->values;
+                if (nozzles.empty() || min.empty() || max.empty()) { out.refusal="layer_limits_unavailable"; continue; }
+                for (double n : nozzles) {
+                    if (!std::isfinite(n) || n <= 0.) out.refusal = "layer_limits_unavailable";
+                    high = std::min(high,n);
+                }
+                for (double n : min) {
+                    if (!std::isfinite(n) || n < 0.) out.refusal = "layer_limits_unavailable";
+                    low = std::max(low,n);
+                }
+                for (double n : max) {
+                    if (!std::isfinite(n) || n < 0.) out.refusal = "layer_limits_unavailable";
+                    if (n > 0.) high = std::min(high,n);
+                }
+                if (low > high) out.refusal = "layer_limits_unavailable";
+            }
+            out.values[key] = value;
+            out.definitions[key] = {{"type","number"},{"minimum",low},{"maximum",high},{"unit",key=="layer_height"?"mm":"percent"}};
+        } else out.refusal="definition_unavailable";
+    }
+    return out;
+}
+
+Mcp::ProcessResult Plater::mcp_apply_process(uint64_t revision, const nlohmann::json& changes)
+{
+    wxASSERT(wxIsMainThread());
+    const auto context = mcp_process_context();
+    if (revision != context.revision) return {"superseded","context_changed_before_start"};
+    if (!context.refusal.empty()) return {"rejected",context.refusal};
+    if (auto error = Mcp::validate_process_changes(changes,context); !error.empty()) return {"rejected",error};
+    auto* tab = wxGetApp().get_tab(Preset::TYPE_PRINT);
+    if (!tab) return {"rejected","global_process_tab_unavailable"};
+    Mcp::ProcessResult result;
+    {
+        CalculatorMutationGuard mutation(p->calculator_mutation_depth);
+        CalculatorMutationGuard inspection_guard(p->mcp_process_mutation_depth);
+        result = tab->apply_project_process_changes(changes, context);
+    }
+    if (result.cache_invalidated) {
+        CalculatorMutationGuard mutation(p->calculator_mutation_depth);
+        CalculatorMutationGuard inspection_guard(p->mcp_process_mutation_depth);
+        p->partplate_list.invalid_all_slice_result();
+        p->mcp_slice_owner.changed();
+        update_project_dirty_from_presets();
+        update_title_dirty_status();
+    }
+    const auto after = mcp_process_context();
+    result.after = after.values;
+    return result;
 }
 
 Mcp::SliceContext Plater::mcp_slice_context() const

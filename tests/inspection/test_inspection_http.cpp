@@ -1,3 +1,4 @@
+#include "slic3r/GUI/Mcp/ProcessActionCore.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
@@ -347,4 +348,33 @@ TEST_CASE("A second startup with a conflicting port preserves the serving token"
     REQUIRE(send(first.port(), request).status == 200);
     second.stop();
     first.stop();
+}
+
+TEST_CASE("process HTTP credentials cannot be substituted by either existing endpoint credential", "[ProcessActions][McpHttp]")
+{
+    using nlohmann::json;
+    ProcessActionCore core("session"); ProcessContext context; context.revision=8;
+    context.values={{"wall_loops",2}};
+    context.definitions={{"wall_loops",{{"type","integer"},{"minimum",0},{"maximum",1000}}}};
+    core.publish(context);
+    McpProtocol protocol(core.catalog(),core,{});
+    McpHttpServer server("process-only-token",[&](const PostRequest& r){return protocol.handle_post(r);});
+    std::string error; REQUIRE(server.start(0,error));
+    Request req;
+    req.body=R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"project_process_apply","arguments":{"request_id":"one","context":"session:8","changes":[{"key":"wall_loops","value":4}]}}})";
+    for(const char* token:{"test-token","separate-action-token"}){
+        req.token=token; REQUIRE(send(server.port(),req).status==401); REQUIRE_FALSE(core.take_start());
+    }
+    req.token="process-only-token";
+    for(int i=0;i<2;++i){const auto response=send(server.port(),req); REQUIRE(response.status==200);
+        REQUIRE_FALSE(json::parse(response.body).at("result").value("isError",false));}
+    auto request=core.take_start(); REQUIRE(request); REQUIRE_FALSE(core.take_start());
+    core.update(request->id,{"applied","ok",{{"wall_loops",2}},{{"wall_loops",4}},true});
+    req.body=R"({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"project_process_status","arguments":{"job":"one"}}})";
+    const auto result=json::parse(send(server.port(),req).body).at("result");
+    const auto data=json::parse(result.at("content")[0].at("text").get<std::string>());
+    REQUIRE(data.at("state")=="applied"); REQUIRE_FALSE(data.at("preset_saved").get<bool>());
+    req.body=R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"plate_slice","arguments":{}}})";
+    REQUIRE(json::parse(send(server.port(),req).body).contains("error"));
+    core.stop();server.stop();
 }

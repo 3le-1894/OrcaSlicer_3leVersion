@@ -139,7 +139,7 @@ void InspectionEndpoint::refresh()
         return;
     }
     // Do not inspect an owner paused in a nested modal transaction.
-    if (native_modal_open()) {
+    if (native_modal_open() || app.plater()->mcp_process_editing()) {
         m_core->invalidate();
         return;
     }

@@ -1,6 +1,8 @@
 #ifndef slic3r_Tab_hpp_
 #define slic3r_Tab_hpp_
 
+#include "Mcp/ProcessActionCore.hpp"
+
 //	 The "Expert" tab at the right of the main tabbed window.
 //
 //	 This file implements following packages:
@@ -412,6 +414,8 @@ public:
     void            update_pages_with_multi_variant();
 
 	DynamicPrintConfig*	get_config() { return m_config; }
+    // Current global process working copy only. Never saves a named preset.
+    Mcp::ProcessResult apply_project_process_changes(const nlohmann::json& changes, const Mcp::ProcessContext& context);
     PresetCollection *  get_presets() { return m_presets; }
     TabPresetComboBox *  get_combo_box() { return m_presets_choice; }
 

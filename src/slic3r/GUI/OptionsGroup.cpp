@@ -772,6 +772,20 @@ Option ConfigOptionsGroup::get_option(const std::string& opt_key, int opt_index 
     return Option(*m_config->def()->get(opt_key), opt_id);
 }
 
+// Scalar process settings only; retain the local on_change_OG path and identity guards.
+bool ConfigOptionsGroup::commit_process_config_value(const std::string& key)
+{
+    if (!m_config) return false;
+    std::string id;
+    for (const auto& row : m_opt_map) if (row.second.first == key) {
+        if (!id.empty() || row.second.second >= 0) return false;
+        id = row.first;
+    }
+    if (id.empty()) return false;
+    on_change_OG(id, get_config_value2(*m_config, key, -1));
+    return true;
+}
+
 void ConfigOptionsGroup::on_change_OG(const t_config_option_key& opt_id, const boost::any& value)
 {
     if (opt_id == "printer_agent") {

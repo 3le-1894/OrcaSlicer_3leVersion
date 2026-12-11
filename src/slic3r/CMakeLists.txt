@@ -228,6 +228,10 @@ set(SLIC3R_GUI_SOURCES
     GUI/GUI_App.hpp
     GUI/Mcp/InspectionEndpoint.cpp
     GUI/Mcp/InspectionEndpoint.hpp
+    GUI/Mcp/ProcessActionEndpoint.cpp
+    GUI/Mcp/ProcessActionEndpoint.hpp
+    GUI/Mcp/ProcessTransaction.hpp
+    GUI/Mcp/ProcessEditGuard.hpp
     GUI/Mcp/SliceActionEndpoint.cpp
     GUI/Mcp/SliceActionEndpoint.hpp
     GUI/Mcp/ModalGuard.hpp
