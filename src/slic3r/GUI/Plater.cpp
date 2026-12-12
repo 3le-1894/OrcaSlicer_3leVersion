@@ -1,3 +1,4 @@
+#include "Mcp/ProcessEditGuard.hpp"
 #include "libslic3r/CustomPlateConfig.hpp"
 #include "Plater.hpp"
 #include "../Utils/NetworkAgent.hpp"
@@ -6900,6 +6901,8 @@ struct Plater::priv
     bool m_slice_all{false};
     bool m_is_slicing {false};
     Mcp::SliceOwner mcp_slice_owner;
+    Mcp::ExportArtifact mcp_export_artifact;
+    bool mcp_export_enabled = false, mcp_exporting = false;
     unsigned mcp_process_mutation_depth = 0;
     mutable std::string mcp_process_fingerprint;
     mutable uint64_t mcp_process_revision = 0;
@@ -12796,6 +12799,8 @@ void Plater::priv::on_process_completed(SlicingProcessCompletedEvent &evt)
         auto_reslice_after_cancel = false;
         schedule_auto_reslice_if_needed();
     }
+
+    if (mcp_export_enabled && mcp_slice_owner.artifact_current(evt.run_id())) q->mcp_capture_export_artifact();
 
     BOOST_LOG_TRIVIAL(debug) << __FUNCTION__ << boost::format(", exit.");
 }
@@ -20059,7 +20064,9 @@ int Plater::export_3mf(const boost::filesystem::path& output_path, SaveStrategy 
 
     // take care about private data stored into .3mf
     // modify model
-    publish(p->model, strategy);
+    // Printable MCP archives omit model publishing/embedded editable presets. Preserve
+    // the normal interactive project/export path unchanged.
+    if (!p->mcp_exporting) publish(p->model, strategy);
 
     DynamicPrintConfig cfg = wxGetApp().preset_bundle->full_config_secure();
     const std::string path_u8 = into_u8(path);
@@ -20158,10 +20165,11 @@ int Plater::export_3mf(const boost::filesystem::path& output_path, SaveStrategy 
 
     // BBS: backup
     PresetBundle& preset_bundle = *wxGetApp().preset_bundle;
-    std::vector<Preset*> project_presets = preset_bundle.get_current_project_embedded_presets();
+    std::vector<Preset*> project_presets = p->mcp_exporting ? std::vector<Preset*>{} : preset_bundle.get_current_project_embedded_presets();
 
     StoreParams store_params;
     store_params.path  = path_u8;
+    if (p->mcp_exporting) store_params.config_scratch_path = (output_path.parent_path() / "native-config.json").string();
     store_params.model = &p->model;
     store_params.plate_data_list = plate_data_list;
     store_params.export_plate_idx = export_plate_idx;
@@ -20225,7 +20233,7 @@ int Plater::export_3mf(const boost::filesystem::path& output_path, SaveStrategy 
         // add Designed Info
         if (p->model.design_info == nullptr) {
             // set designInfo before export and reset after export
-            if (wxGetApp().is_user_login()) {
+            if (!p->mcp_exporting && wxGetApp().is_user_login()) {
                 p->model.design_info                 = std::make_shared<ModelDesignInfo>();
                 //p->model.design_info->Designer       = wxGetApp().getAgent()->get_user_nickname();
                 p->model.design_info->Designer       = "";
@@ -20238,7 +20246,7 @@ int Plater::export_3mf(const boost::filesystem::path& output_path, SaveStrategy 
 
     bool store_result = Slic3r::store_bbs_3mf(store_params);
     // reset designed info
-    if (!has_design_info)
+    if (!has_design_info && !p->mcp_exporting)
         p->model.design_info = nullptr;
 
     if (store_result) {
@@ -20348,6 +20356,102 @@ bool Plater::is_multi_extruder_ams_empty()
     return true;
 }
 
+namespace {
+std::string export_fingerprint(const DynamicPrintConfig& full, const DynamicPrintConfig& plate)
+{
+    std::string fingerprint;
+    for (const auto* config : {&full, &plate}) for (const auto& key : config->keys()) {
+        const auto value = config->option(key)->serialize();
+        if (value.size() > (2u << 20) || fingerprint.size() + value.size() + key.size() + 64 > (2u << 20))
+            throw std::runtime_error("export_configuration_limit");
+        fingerprint += std::to_string(key.size()) + ":" + key + std::to_string(value.size()) + ":" + value;
+    }
+    return fingerprint;
+}
+}
+void Plater::mcp_enable_export(bool enabled)
+{
+    wxASSERT(wxIsMainThread());
+    p->mcp_export_enabled = enabled;
+    p->mcp_export_artifact.clear(); // A restarted endpoint cannot adopt old/manual slices.
+}
+void Plater::mcp_capture_export_artifact()
+{
+    wxASSERT(wxIsMainThread());
+    try {
+        const auto run = p->background_process.run_id();
+        auto* plate = p->partplate_list.get_curr_plate();
+        if (!p->mcp_export_enabled || !p->mcp_slice_owner.artifact_current(run) || !plate || !plate->is_slice_result_valid()) return;
+        const auto full = wxGetApp().preset_bundle->full_config(false);
+        const auto format = wxGetApp().preset_bundle->is_bbl_vendor() ? "gcode_3mf" : "gcode";
+        p->mcp_export_artifact.capture({p->mcp_slice_owner.revision(),run,p->partplate_list.get_curr_plate_index()+1,format,{}},
+            export_fingerprint(full,*plate->config()),plate->get_gcode_filename());
+    } catch (...) { p->mcp_export_artifact.clear(); }
+}
+Mcp::ExportContext Plater::mcp_export_context() const
+{
+    wxASSERT(wxIsMainThread());
+    Mcp::ExportContext out = p->mcp_export_artifact.context();
+    out.refusal = mcp_slice_context().refusal;
+    if (!p->mcp_export_enabled) out.refusal = "export_endpoint_disabled";
+    else if (wxGetApp().app_config->get("background_processing") == "1" || wxGetApp().app_config->get_bool("auto_slice_after_change"))
+        out.refusal = "disable_automatic_slicing_before_export";
+    if (!out.refusal.empty()) return out;
+    if (const auto* print = p->background_process.fff_print())
+        for (const char* key : {"post_process", "slicing_pipeline_plugin"})
+            if (const auto* values = print->full_print_config().option<ConfigOptionStrings>(key); values && !values->values.empty()) {
+                out.refusal = "configured_processing_hooks_unsupported"; return out;
+            }
+    auto* plate = p->partplate_list.get_curr_plate();
+    try {
+        const auto full = wxGetApp().preset_bundle->full_config(false);
+        Mcp::ExportContext current{p->mcp_slice_owner.revision(),p->background_process.run_id(),p->partplate_list.get_curr_plate_index()+1,
+            wxGetApp().preset_bundle->is_bbl_vendor()?"gcode_3mf":"gcode",{}};
+        if (!p->mcp_slice_owner.artifact_current(current.run) || !plate->is_slice_result_valid() ||
+            !p->mcp_export_artifact.current(current,export_fingerprint(full,*plate->config()),plate->get_gcode_filename()))
+            out.refusal = "current_owned_slice_required";
+    } catch (...) { out.refusal = "slice_file_or_configuration_unavailable"; }
+    return out;
+}
+Mcp::ExportResult Plater::mcp_export_slice(const Mcp::ExportActionCore::Start& request, const std::string& root)
+{
+    wxASSERT(wxIsMainThread());
+    const auto before = mcp_export_context();
+    if (!before.refusal.empty() || before.revision != request.context.revision || before.run != request.context.run ||
+        before.plate != request.context.plate || before.format != request.context.format)
+        return {"rejected","export_context_changed_before_start",{}, {}};
+    try {
+        Mcp::ExportFiles files(root);
+        // The same mutation guard used by process callbacks hides intermediate native state
+        // from inspection/calculator and blocks the other MCP mutation endpoints.
+        CalculatorMutationGuard mutation(p->calculator_mutation_depth);
+        struct Busy { bool& b; Busy(bool& v):b(v){b=true;} ~Busy(){b=false;} } busy(p->mcp_exporting);
+        Mcp::ProcessEditDialogGuard dialogs;
+        auto* plate = p->partplate_list.get_curr_plate();
+        const auto source = p->mcp_export_artifact.digest();
+        const auto original = Mcp::export_digest(plate->get_gcode_filename());
+        if (source.sha256 != original.sha256 || source.bytes != original.bytes) return {"rejected","slice_file_changed",{}, {}};
+        if (before.format == "gcode") p->background_process.export_completed_gcode(files.stage());
+        else if (export_3mf(files.stage(),SaveStrategy::Silence | SaveStrategy::SplitModel | SaveStrategy::WithGcode | SaveStrategy::SkipModel | SaveStrategy::SkipAuxiliary,before.plate-1) != 0)
+            return {"failed","native_archive_write_failed",{}, {}};
+        if (before.format == "gcode_3mf") Mcp::verify_export_archive(files.stage(),before.plate,source);
+        const auto digest = Mcp::export_digest(files.stage());
+        if (before.format == "gcode" && (digest.bytes != source.bytes || digest.sha256 != source.sha256))
+            return {"failed","native_gcode_identity_mismatch",{}, {}};
+        // No event yield occurs between this final identity check and no-replace publication.
+        const auto full = wxGetApp().preset_bundle->full_config(false);
+        if (wxGetApp().is_closing() || wxGetApp().is_recreating_gui() || !p->mcp_slice_owner.artifact_current(before.run) ||
+            before.revision != p->mcp_slice_owner.revision() || before.plate != p->partplate_list.get_curr_plate_index()+1 ||
+            !p->mcp_export_artifact.current(before,export_fingerprint(full,*plate->config()),plate->get_gcode_filename()))
+            return {"failed","slice_changed_during_export",{}, {}};
+        return {"succeeded",{},files.publish(request.filename,digest),digest};
+    } catch (...) {
+        // Native errors may contain macros/private paths. Never expose exception text. Staging
+        // is cleaned by its owner; uncertain publication is never automatically retried.
+        return {"indeterminate","export_failed_inspect_before_retry",{}, {}};
+    }
+}
+
 bool Plater::mcp_process_editing() const { return p->mcp_process_mutation_depth != 0; }
 
 Mcp::ProcessContext Plater::mcp_process_context() const
@@ -20365,7 +20469,7 @@ Mcp::ProcessContext Plater::mcp_process_context() const
         // Empty-plate check precedes other checks in slice admission: independently test
         // those conditions below rather than treating empty as automatically ready.
         out.refusal.clear();
-        if (!p->m_worker.is_idle() || p->background_process.running() || p->m_is_slicing ||
+        if (p->mcp_exporting || !p->m_worker.is_idle() || p->background_process.running() || p->m_is_slicing ||
             p->background_process.is_export_scheduled() || p->background_process.is_upload_scheduled() ||
             p->m_is_publishing || m_tracking_popup_menu) out.refusal = "native_busy";
         else if (p->background_process_timer.IsRunning() || p->auto_reslice_pending || p->auto_reslice_timer.IsRunning()) out.refusal = "native_update_pending";
@@ -20486,7 +20590,7 @@ Mcp::SliceContext Plater::mcp_slice_context() const
         out.refusal = "fff_project_required";
     else if (!plate || !plate->has_printable_instances())
         out.refusal = "empty_plate";
-    else if (!p->m_worker.is_idle() || p->background_process.running() || p->m_is_slicing ||
+    else if (p->mcp_exporting || !p->m_worker.is_idle() || p->background_process.running() || p->m_is_slicing ||
              p->background_process.is_export_scheduled() ||
              p->background_process.is_upload_scheduled() || p->m_is_publishing || m_tracking_popup_menu)
         out.refusal = "native_busy";
@@ -20521,6 +20625,7 @@ Mcp::SliceResult Plater::mcp_start_slice(uint64_t revision, int plate)
         return {Mcp::SliceState::Failed, context.refusal, 0};
     if (refresh_missing_plugin_block())
         return {Mcp::SliceState::Failed, "missing_required_plugins", 0};
+    p->mcp_export_artifact.clear();
     p->mcp_slice_owner.begin();
     const auto before = p->background_process.run_id();
     struct Starting {

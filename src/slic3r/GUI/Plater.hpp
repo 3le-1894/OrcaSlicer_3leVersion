@@ -2,6 +2,7 @@
 #define slic3r_Plater_hpp_
 
 #include "Mcp/SliceOwner.hpp"
+#include "Mcp/ExportActionCore.hpp"
 #include "Mcp/ProcessActionCore.hpp"
 
 #include <memory>
@@ -561,6 +562,10 @@ public:
     void export_toolpaths_to_obj() const;
     void reslice();
     // UI thread only. No selection changes, uploads, exports or adoption of other work.
+    void mcp_enable_export(bool enabled);
+    void mcp_capture_export_artifact();
+    Mcp::ExportContext mcp_export_context() const;
+    Mcp::ExportResult mcp_export_slice(const Mcp::ExportActionCore::Start&, const std::string& root);
     bool mcp_process_editing() const;
     Mcp::ProcessContext mcp_process_context() const;
     Mcp::ProcessResult mcp_apply_process(uint64_t revision, const nlohmann::json& changes);

@@ -249,6 +249,8 @@ typedef std::map<int, PlateData*> PlateDataMaps;
 struct StoreParams
 {
     std::string path;
+    // Optional private scratch file for bounded sliced exports; interactive exports retain the model backup path.
+    std::string config_scratch_path;
     Model* model = nullptr;
     PlateDataPtrs plate_data_list;
     int export_plate_idx = -1;

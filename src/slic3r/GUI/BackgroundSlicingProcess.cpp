@@ -772,6 +772,18 @@ void BackgroundSlicingProcess::set_task(const PrintBase::TaskParams& params)
 }
 
 // Set the output path of the G-code.
+void BackgroundSlicingProcess::export_completed_gcode(const std::string& path)
+{
+    wxASSERT(wxIsMainThread());
+    if (path.empty() || running() || !finished() || is_export_scheduled() || is_upload_scheduled() || !m_fff_print || m_fff_print->is_BBL_printer())
+        throw std::runtime_error("completed_gcode_export_unavailable");
+    // Reuse native raw finalization, but never enter apply/restart/schedule_export. The MCP
+    // caller refuses host processing hooks and supplies a fixed private staging filename.
+    m_export_path = path;
+    try { finalize_gcode(); } catch (...) { m_export_path.clear(); throw; }
+    m_export_path.clear();
+}
+
 void BackgroundSlicingProcess::schedule_export(const std::string& path, bool export_path_on_removable_media)
 {
     assert(m_export_path.empty());

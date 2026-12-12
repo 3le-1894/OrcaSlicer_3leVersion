@@ -35,6 +35,7 @@ public:
     static constexpr std::chrono::seconds completion_grace{2};
     uint64_t revision() const { return m_revision; }
     const SliceResult& result() const { return m_result; }
+    bool artifact_current(uint64_t run) const { return run != 0 && run == m_result.run && m_result.state == SliceState::Succeeded && m_run_revision == m_revision; }
     void changed();
     void begin();
     void started(uint64_t run);
@@ -45,7 +46,7 @@ public:
     bool owns(uint64_t run) const;
 
 private:
-    uint64_t m_revision = 1;
+    uint64_t m_revision = 1, m_run_revision = 0;
     SliceResult m_result;
     std::optional<Clock::time_point> m_completion_wait;
 };

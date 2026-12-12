@@ -1,3 +1,5 @@
+#include "Mcp/ExportActionEndpoint.hpp"
+#include "Mcp/ExportActionCore.hpp"
 #include "Mcp/ProcessActionEndpoint.hpp"
 #include "Mcp/ProcessActionCore.hpp"
 #include "Mcp/SliceActionEndpoint.hpp"
@@ -1090,6 +1092,7 @@ void GUI_App::post_init()
     start_inspection_endpoint();
     start_slice_action_endpoint();
     start_process_action_endpoint();
+    start_export_action_endpoint();
     BOOST_LOG_TRIVIAL(info) << "finished post_init";
 //BBS: remove the single instance currently
 #ifdef _WIN32
@@ -1128,6 +1131,21 @@ GUI_App::GUI_App()
     // It now runs in post_init(), before the first WebView (the setup wizard) is created.
 
     reset_to_active();
+}
+
+void GUI_App::start_export_action_endpoint()
+{
+    if (m_export_action_endpoint || !is_editor() || is_closing() || is_recreating_gui()) return;
+    try {
+        const auto port = Mcp::ExportActionCore::requested_port(std::getenv("ORCA_MCP_EXPORT_PORT"));
+        if (!port) return;
+        const char* root = std::getenv("ORCA_MCP_EXPORT_DIR");
+        if (!root || !*root) throw std::runtime_error("ORCA_MCP_EXPORT_DIR must name an existing private export folder");
+        auto endpoint = std::make_unique<Mcp::ExportActionEndpoint>();
+        std::string error;
+        if (endpoint->start(*port, root, error)) m_export_action_endpoint = std::move(endpoint);
+        else BOOST_LOG_TRIVIAL(warning) << "Slice export MCP could not start: " << error;
+    } catch (...) { BOOST_LOG_TRIVIAL(warning) << "Slice export MCP disabled: configuration or startup unavailable"; }
 }
 
 void GUI_App::start_process_action_endpoint()
@@ -1183,6 +1201,7 @@ void GUI_App::start_inspection_endpoint()
 
 void GUI_App::shutdown()
 {
+    m_export_action_endpoint.reset();
     m_process_action_endpoint.reset();
     m_slice_action_endpoint.reset();
     m_inspection_endpoint.reset();
@@ -2762,6 +2781,7 @@ bool GUI_App::OnInit()
 
 int GUI_App::OnExit()
 {
+    m_export_action_endpoint.reset();
     m_process_action_endpoint.reset();
     m_slice_action_endpoint.reset();
     m_inspection_endpoint.reset();
@@ -4679,6 +4699,7 @@ void release_window_pools();
 void GUI_App::recreate_GUI(const wxString &msg_name)
 {
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "recreate_GUI enter";
+    m_export_action_endpoint.reset();
     m_process_action_endpoint.reset();
     m_slice_action_endpoint.reset();
     m_inspection_endpoint.reset();
@@ -4741,6 +4762,7 @@ void GUI_App::recreate_GUI(const wxString &msg_name)
     start_inspection_endpoint();
     start_slice_action_endpoint();
     start_process_action_endpoint();
+    start_export_action_endpoint();
 
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "recreate_GUI exit";
 }

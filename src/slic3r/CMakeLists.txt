@@ -226,6 +226,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/ImageDPIFrame.hpp
     GUI/GUI_App.cpp
     GUI/GUI_App.hpp
+    GUI/Mcp/ExportActionEndpoint.cpp
+    GUI/Mcp/ExportActionEndpoint.hpp
     GUI/Mcp/InspectionEndpoint.cpp
     GUI/Mcp/InspectionEndpoint.hpp
     GUI/Mcp/ProcessActionEndpoint.cpp

@@ -7,10 +7,10 @@
 
 namespace Slic3r { namespace GUI { namespace Mcp {
 
-enum class CredentialScope { Inspection, SliceActions, ProcessActions };
+enum class CredentialScope { Inspection, SliceActions, ProcessActions, ExportActions };
 
 // Inspection remains the default namespace; action credentials are never interchangeable.
-// <datadir>/mcp-inspection or mcp-slice-actions or mcp-process-actions, created owner-only (0700) on POSIX.
+// <datadir>/mcp-inspection, mcp-slice-actions, mcp-process-actions or mcp-export-actions, owner-only (0700) on POSIX.
 boost::filesystem::path mcp_dir(const boost::filesystem::path& datadir, CredentialScope scope = CredentialScope::Inspection);
 
 // The install's bearer token from <datadir>/mcp-inspection/token, created on first use as 64 hex characters in

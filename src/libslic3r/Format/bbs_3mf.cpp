@@ -5979,6 +5979,7 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
         bool m_skip_auxiliary { false };    // skip normal axuiliary files
         bool m_use_loaded_id { false };        // whether to use loaded id for identify_id
         bool m_share_mesh { false };        // whether to share mesh between objects
+        std::string m_config_scratch_path;
         std::string m_thumbnail_middle = PRINTER_THUMBNAIL_MIDDLE_FILE;
         std::string m_thumbnail_small  = PRINTER_THUMBNAIL_SMALL_FILE;
         std::map<void const *, std::pair<ObjectData*, ModelVolume const *>> m_shared_meshes;
@@ -6065,6 +6066,7 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
     bool _BBS_3MF_Exporter::save_model_to_file(StoreParams& store_params)
     {
         clear_errors();
+        m_config_scratch_path = store_params.config_scratch_path;
         m_fullpath_sources = store_params.strategy & SaveStrategy::FullPathSources;
         m_zip64 = store_params.strategy & SaveStrategy::Zip64;
         m_production_ext = store_params.strategy & SaveStrategy::ProductionExt;
@@ -7858,8 +7860,8 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
     //BBS: add project config file logic for new json format
     bool _BBS_3MF_Exporter::_add_project_config_file_to_archive(mz_zip_archive& archive, const DynamicPrintConfig &config, Model& model)
     {
-        const std::string& temp_path = model.get_backup_path();
-        std::string temp_file = temp_path + std::string("/") + "_temp_1.config";
+        const std::string temp_file = m_config_scratch_path.empty()
+            ? model.get_backup_path() + "/_temp_1.config" : m_config_scratch_path;
         config.save_to_json(temp_file, std::string("project_settings"), std::string("project"), std::string(SLIC3R_VERSION));
         return _add_file_to_archive(archive, BBS_PROJECT_CONFIG_FILE, temp_file);
     }

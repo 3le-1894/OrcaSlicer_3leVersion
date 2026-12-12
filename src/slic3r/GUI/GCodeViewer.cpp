@@ -1190,14 +1190,15 @@ void GCodeViewer::load_as_gcode(const GCodeProcessorResult& gcode_result, const 
     reset();
 
     //BBS: add mutex for protection of gcode result
-    wxGetApp().plater()->suppress_background_process(true);
+    // Loading completed toolpaths is a view update. Restore an already-pending update,
+    // but do not invent one and invalidate the MCP-owned slice we are displaying.
+    SuppressBackgroundProcessingUpdate suppress_background_process;
     gcode_result.lock();
     //BBS: add safe check
     if (gcode_result.moves.size() == 0) {
         //result cleaned before slicing ,should return here
         BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(": gcode result reset before, return directly!");
         gcode_result.unlock();
-        wxGetApp().plater()->schedule_background_process();
         return;
     }
 
@@ -1510,7 +1511,6 @@ void GCodeViewer::load_as_gcode(const GCodeProcessorResult& gcode_result, const 
     filament_printable_reuslt = gcode_result.filament_printable_reuslt;
     //BBS: add mutex for protection of gcode result
     gcode_result.unlock();
-    wxGetApp().plater()->schedule_background_process();
 }
 
 void GCodeViewer::load_as_preview(libvgcode::GCodeInputData&& data)

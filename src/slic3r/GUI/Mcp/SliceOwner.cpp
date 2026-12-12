@@ -33,7 +33,7 @@ void SliceOwner::changed()
     finish(SliceState::Superseded, "context_changed");
 }
 
-void SliceOwner::begin() { m_result = {SliceState::Starting, {}, 0}; m_completion_wait.reset(); }
+void SliceOwner::begin() { m_run_revision = m_revision; m_result = {SliceState::Starting, {}, 0}; m_completion_wait.reset(); }
 void SliceOwner::started(uint64_t run)
 {
     if (m_result.state == SliceState::Starting && run != 0)

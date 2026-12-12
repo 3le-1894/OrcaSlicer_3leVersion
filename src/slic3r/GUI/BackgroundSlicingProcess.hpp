@@ -158,6 +158,8 @@ public:
 	// Set the export path of the G-code.
 	// Once the path is set, the G-code
 	void schedule_export(const std::string &path, bool export_path_on_removable_media);
+    // GUI thread, idle completed FFF only. No scheduling or implicit reslice.
+    void export_completed_gcode(const std::string& path);
 	// Set print host upload job data to be enqueued to the PrintHostJobQueue
 	// after current print slicing is complete
 	void schedule_upload(Slic3r::PrintHostJob upload_job);
