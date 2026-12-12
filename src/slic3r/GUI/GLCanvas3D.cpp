@@ -8505,6 +8505,8 @@ void GLCanvas3D::_render_gcode(int canvas_width, int canvas_height)
     if (layers_slider->is_need_post_tick_event()) {
         auto evt = new wxCommandEvent(EVT_CUSTOMEVT_TICKSCHANGED, m_canvas->GetId());
         evt->SetInt((int)layers_slider->get_post_tick_event_type());
+        if (wxGetApp().is_editor())
+            wxGetApp().plater()->mcp_note_preview_edit_queued();
         wxPostEvent(m_canvas, *evt);
         layers_slider->reset_post_tick_event();
     }

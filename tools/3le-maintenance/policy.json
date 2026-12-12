@@ -196,12 +196,17 @@
     "src/slic3r/GUI/Mcp/ExportActionEndpoint.hpp",
     "src/slic3r/GUI/Mcp/ExportFiles.cpp",
     "src/slic3r/GUI/Mcp/ExportFiles.hpp",
-    "tests/inspection/test_export_actions.cpp"
+    "tests/inspection/test_export_actions.cpp",
+    "scripts/fixtures/mcp_export_navigation.cpp.inc",
+    "scripts/fixtures/mcp_pending_preview_edits.cpp.inc",
+    "scripts/test_mcp_export_navigation.py",
+    "scripts/test_mcp_pending_preview_edits.py",
+    "src/slic3r/GUI/GLCanvas3D.cpp"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
-    "src/slic3r/GUI/Plater.cpp": "1f41453b5c3083ff36b3654e41412540e130ad03c1b36723ed0016c57f823f7f",
-    "src/slic3r/GUI/Plater.hpp": "a1a89c7ed53acbb7a7704d222a010d78f874bfedebe91fe6155b6eec4daec22b",
+    "src/slic3r/GUI/Plater.cpp": "322d9844c80554a3a7bb9530dc724b2cc5eb4b6faa086069223b5c485debdd2c",
+    "src/slic3r/GUI/Plater.hpp": "c06c491fb5a14ba23cb7412940848d610111c6582703233ce6d8f33792706aa4",
     "src/slic3r/GUI/BackgroundSlicingProcess.cpp": "0756c2e961c7c93ffd5d8030a6ad9d2ee00599dc7b28c8a23342efe770100b7c",
     "src/slic3r/GUI/BackgroundSlicingProcess.hpp": "e9a86c9a53b749a51cc890c53ab7df7031846055a01b2c583d0bd90b4701da07",
     "src/slic3r/GUI/Widgets/WebView.cpp": "0cf902ff3922ea8e5b75a34509a37b63e2701ca583173294e9e041a2fae8aa59",
@@ -311,7 +316,7 @@
     "src/OrcaSlicer.cpp": "9a0e16a50214957397fce344caa5530df1a4b142c730278da3424370233a7803",
     "tests/fff_print/test_multifilament.cpp": "cb7e995c097e067bcd06beb86195aca82e07057fa746418e19338b8adba0b4a1",
     "tests/libslic3r/test_config_variant_expansion.cpp": "ca96923f954b1cb9bec194ac173e54eed4e966c77b61d0605163c76519798ae1",
-    "tools/3le-maintenance/README.md": "26f6a9859aef0a1f6c1939c5ebd84fa5bf90b94eb523fa5dac0ae0d462ca4fde",
+    "tools/3le-maintenance/README.md": "c0c940cec61234695719e6de91de0387a0ba4a26449f2dadf33ea055cc4239a8",
     "scripts/test_lan_connection_callbacks.py": "4739eb9ef20f1973d8a26cf94e1516c58ca08651e20f655979c3f4c6dd2359fa",
     "src/libslic3r/CMakeLists.txt": "e5cc3d18368004f7645bad1428ba7c4a4dcf55fa3f7a7fc55b93751a6ba593b8",
     "src/libslic3r/Format/bbs_3mf.cpp": "37a9b2be872de81bbc49468a55284685142609714d8f5a9d7778d73bde78f015",
@@ -373,7 +378,7 @@
     "src/slic3r/GUI/OptionsGroup.cpp": "be68db8a6c37c43e506891dc52064197be21d57b8965bd1cf59dc8b070a183f4",
     "src/slic3r/GUI/OptionsGroup.hpp": "97222f592416a171842312c2679587ca3c07bd01c4f067211494276b7ae07bdf",
     "tests/inspection/test_process_actions.cpp": "e47b521ccbe65cd419d5f735de4e169d66e1fd5103ad66d4f10f3eaa4f937a54",
-    "docs/HLSD/mcp-slice-export.md": "f37e570932dbec4ebf5463a9a0e9cacf7a2256c7ec8043f832decdcf89ff7171",
+    "docs/HLSD/mcp-slice-export.md": "a1d00edce9e138331fe8b5adf614379c44ad0025d6afbdace0a0c5a4c7dce110",
     "src/libslic3r/Format/bbs_3mf.hpp": "ba3a1a220516da38f461417b20efe320650f491e1d76a9de95e2c3583ba3e4a9",
     "src/slic3r/GUI/GCodeViewer.cpp": "ccefbb0d6ef0abe4da45cc9c7a738ce0bc163aef90eafb4a25084469e0983a17",
     "src/slic3r/GUI/Mcp/ExportActionCore.cpp": "9503a663b5b6836dff53ad72dec301b284ab810dbeb698fdd7089896655aa379",
@@ -382,7 +387,12 @@
     "src/slic3r/GUI/Mcp/ExportActionEndpoint.hpp": "d914401c0c080f8eadfe90f1d664e6c6abf96f9514e6dcbe3226fe034b9bc19c",
     "src/slic3r/GUI/Mcp/ExportFiles.cpp": "6738e9cc4ec7b5867b9e008520bb5aaa9fa73254c656eb1c04e4cc0cdb7dd59e",
     "src/slic3r/GUI/Mcp/ExportFiles.hpp": "8d0c80c489a15810cf952404c626f9a7338be8608a8b63824f6cc8a1e3cb5337",
-    "tests/inspection/test_export_actions.cpp": "7d63c1d008ef2a3dc8c321f91455966c054a6b74ae0e38b2c6fef317f9a5167f"
+    "tests/inspection/test_export_actions.cpp": "7d63c1d008ef2a3dc8c321f91455966c054a6b74ae0e38b2c6fef317f9a5167f",
+    "scripts/fixtures/mcp_export_navigation.cpp.inc": "fbf3f3a7cc9b4b7e7893e1b88cf3b529452d9fd7f677510b5004ff7c96fd4024",
+    "scripts/fixtures/mcp_pending_preview_edits.cpp.inc": "ee23a809b06fca2aaca742c8f4a7b087e41539479d4937a5e3f62167e3f2c55f",
+    "scripts/test_mcp_export_navigation.py": "1819e2778ed2caf3a7166869c6d0d023fa510feac2dbe97f1278c160419a09c8",
+    "scripts/test_mcp_pending_preview_edits.py": "4de0cd16d3c69cbe27255a1e67c64ef8ed8a71ffc20bf5049b1c02d7d8843448",
+    "src/slic3r/GUI/GLCanvas3D.cpp": "4030c0d584866ea4c75d93dd21fd5ab96dea8d4b8babbe9b81db25d18f341841"
   },
   "external_tools": {
     "uv": {
@@ -586,6 +596,22 @@
       "scope": "Separate default-off Linux completed selected-plate owned-slice export; raw/non-Bambu and native sliced3MF/Bambu; no implicit slicing, edits, scripts, upload or printer commands.",
       "qualification": "Independent source review83cases1286assertions, full isolated build, four synthetic same-view Preview exports and independently inspected native evidence; bounded scope only.",
       "known_limitation": "Prepare/Preview navigation invalidates ownership, AlreadySliced cannot recover it; no navigation-transparent or blanket GUI PASS. Dynamic hooks inconclusive; other native lifecycle/custom-plate/device/exception/platform/hardware and prior CLI limits retained."
+    },
+    {
+      "id": "ORCA-MCP-EXPORT-NAVIGATION-R2",
+      "base_commit": "306812db0516dad6325298e0c10dd6100ef762cc",
+      "reviewed_patch_sha256": "827645fd6bd035e4f695ea32036efb270c961d2c5d9bc0cf10ac655b6efcdf2f",
+      "reviewed_source_manifest_sha256": "62513bf9b9dc54ef65a4dc2d46488a0786cf4b9a93788150b9f09b54b94ba8cf",
+      "review_results_sha256": "f514a8173a2ea1ad6c7224b57e560b278c4cbcfb252715a3572b8d310ffa4472",
+      "review_report_sha256": "3d0d11d317463c93d600f39062d39cb0a1cb874819bcca410009ff6bc3442bde",
+      "candidate_binary_sha256": "94c15851effcff10229dd9a4d80f20dff8943103e99430da462e1dd866cfc308",
+      "application_results_sha256": "324d679df88a681db20cd40f483dbe6cf0bd11f75add9fbad1d1b4a89c760050",
+      "application_report_sha256": "82cc5bb434e654c262fea67900101e6163256af991cb600673e8415857761f19",
+      "application_seal_sha256": "e4e63fa08ead716c5bea60c4fd827866dd1b572cdb0693330ab281c64ea5aea5",
+      "integrated_feature_doc_sha256": "a1d00edce9e138331fe8b5adf614379c44ad0025d6afbdace0a0c5a4c7dce110",
+      "scope": "Preserve current completed owned-slice export across view-only Prepare/Preview navigation; invalidate queued/active/deferred timeline edits before posting and mutation; native default-off behavior and full admission retained.",
+      "qualification": "Independent exact-source review and positive/negative controls/sanitizers; isolated full application build; 3roundtrips/profile across synthetic Artemis/Hephaestus/Vulcan with identical printable bytes; native PausePrint stale/new-owned recovery; credential scopes/default-off import/four clean exits. Linux offline only.",
+      "known_limitation": "Dropped posted edit keeps MCP actions refused until Plater recreation/reopen. Marker normalization may invalidate. Native UI PausePrint/one plate per profile only; multi-plate/navigation schedule/real SDK/reconnect/hardware/platform limits retained. Calculator rounded totals do not prove differential refresh. Live normal config/one filament preset drift during qualification has unproven attribution, not restored. Held reconnect work remains held."
     }
   ]
 }

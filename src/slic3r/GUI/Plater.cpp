@@ -6907,6 +6907,8 @@ struct Plater::priv
     mutable std::string mcp_process_fingerprint;
     mutable uint64_t mcp_process_revision = 0;
     bool mcp_slice_starting = false;
+    size_t mcp_preview_edits_queued = 0;
+    bool mcp_preview_editing = false;
     // Missing-plugin set signatures (sorted full refs joined by '\n'), one per notification. They
     // gate plugin-load re-validation and avoid needlessly recreating the notification when the set
     // is unchanged. Whether missing plugins block slicing is derived directly from PluginResolver
@@ -7824,6 +7826,16 @@ Plater::priv::priv(Plater *q, MainFrame *main_frame)
         preview->get_wxglcanvas()->Bind(EVT_GLCANVAS_TAB, [this](SimpleEvent&) { select_next_view_3D(); });
         preview->get_wxglcanvas()->Bind(EVT_GLCANVAS_COLLAPSE_SIDEBAR, [this](SimpleEvent&) { this->q->collapse_sidebar(!this->q->is_sidebar_collapsed());  });
         preview->get_wxglcanvas()->Bind(EVT_CUSTOMEVT_TICKSCHANGED, [this](wxCommandEvent& event) {
+            if (mcp_preview_edits_queued != 0)
+                --mcp_preview_edits_queued;
+            struct Editing {
+                bool& value;
+                bool previous;
+                explicit Editing(bool& flag) : value(flag), previous(flag) { value = true; }
+                ~Editing() { value = previous; }
+            } editing(mcp_preview_editing);
+            // Invalidate before mutation or calls which can dispatch nested GUI work.
+            mcp_slice_owner.changed();
             Type tick_event_type = (Type)event.GetInt();
             Model& model = wxGetApp().plater()->model();
             //BBS: replace model custom gcode with current plate custom gcode
@@ -11830,7 +11842,11 @@ void Plater::priv::set_current_panel(wxPanel* panel, bool no_slice)
                 if (!this->background_process.running() && !this->m_is_slicing)
                 {
                     this->m_slice_all = false;
-                    this->q->reslice();
+                    // Viewing an unchanged MCP-owned result must not turn navigation into a
+                    // manual slice request. Reuse only what the full export admission accepts;
+                    // pending edits, changed files/config and non-owned results still reslice.
+                    if (!mcp_export_enabled || !q->mcp_export_context().refusal.empty())
+                        this->q->reslice();
                 }
                 else {
                     //reset current plate to the slicing plate
@@ -20369,6 +20385,15 @@ std::string export_fingerprint(const DynamicPrintConfig& full, const DynamicPrin
     return fingerprint;
 }
 }
+void Plater::mcp_note_preview_edit_queued()
+{
+    wxASSERT(wxIsMainThread());
+    // The slider resets its pending flag immediately after posting. Keep admission
+    // closed until each queued edit is consumed, even before the model changes.
+    if (p->mcp_preview_edits_queued != std::numeric_limits<size_t>::max())
+        ++p->mcp_preview_edits_queued;
+    p->mcp_slice_owner.changed();
+}
 void Plater::mcp_enable_export(bool enabled)
 {
     wxASSERT(wxIsMainThread());
@@ -20472,7 +20497,8 @@ Mcp::ProcessContext Plater::mcp_process_context() const
         if (p->mcp_exporting || !p->m_worker.is_idle() || p->background_process.running() || p->m_is_slicing ||
             p->background_process.is_export_scheduled() || p->background_process.is_upload_scheduled() ||
             p->m_is_publishing || m_tracking_popup_menu) out.refusal = "native_busy";
-        else if (p->background_process_timer.IsRunning() || p->auto_reslice_pending || p->auto_reslice_timer.IsRunning()) out.refusal = "native_update_pending";
+        else if (p->mcp_preview_edits_queued != 0 || p->mcp_preview_editing || p->need_update() ||
+                 p->background_process_timer.IsRunning() || p->auto_reslice_pending || p->auto_reslice_timer.IsRunning()) out.refusal = "native_update_pending";
         else if (p->view3D->is_dragging() || p->view3D->get_canvas3d()->get_gizmos_manager().is_in_editing_mode()) out.refusal = "editing_in_progress";
         else if (p->sidebar->has_broken_mixed_filament()) out.refusal = "broken_filament_identity";
         else if (plugins_block_slicing()) out.refusal = "missing_required_plugins";
@@ -20594,7 +20620,8 @@ Mcp::SliceContext Plater::mcp_slice_context() const
              p->background_process.is_export_scheduled() ||
              p->background_process.is_upload_scheduled() || p->m_is_publishing || m_tracking_popup_menu)
         out.refusal = "native_busy";
-    else if (p->background_process_timer.IsRunning() || p->auto_reslice_pending || p->auto_reslice_timer.IsRunning())
+    else if (p->mcp_preview_edits_queued != 0 || p->mcp_preview_editing || p->need_update() ||
+             p->background_process_timer.IsRunning() || p->auto_reslice_pending || p->auto_reslice_timer.IsRunning())
         out.refusal = "native_update_pending";
     else if (p->view3D->is_dragging() || p->view3D->get_canvas3d()->get_gizmos_manager().is_in_editing_mode())
         out.refusal = "editing_in_progress";

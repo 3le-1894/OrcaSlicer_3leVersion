@@ -26,7 +26,9 @@ The root is local and private. Export grants no upload, print, queue, import, pr
 
 Qualification in this stage: focused native core/filesystem/ZIP tests, three deliberately regressed production controls, and syntax checks of the five affected application translation units. Full application build, disposable GUI/three-printer exports, project-state preservation, launcher lifecycle and other-platform qualification are later stages. No independent review, integration, commit, installation or client activation is implied.
 
-## Integrated qualification and navigation limit — December 11, 2026
+## Historical integration and navigation limit — December 11, 2026
+
+The December 12 navigation correction below supersedes this earlier navigation restriction. These earlier results remain historical evidence.
 
 The R2 correction reuses the existing background-update suppression guard while loading completed Preview toolpaths. A display-only load does not invent an update; an already-pending update is restored conservatively. Slice revision, ownership, fingerprint and admission guards are unchanged.
 
@@ -37,3 +39,16 @@ Independent source review passed; the focused core suite passed 83 cases / 1,286
 These checks are bounded Linux synthetic qualification, not a blanket GUI or hardware PASS. The dynamic configured-hook fixture remains inconclusive; native no-moves/forced-exception, mutex exception recovery, full custom-plate GUI, modal/expiry/recreation/forced-race, other-platform and physical-printer coverage remain unqualified. Artemis's device label in the mixed import fixture did not establish full device-follow regression; Hephaestus/Vulcan and canonical process identities were observed. Existing malformed-owner CLI abort behavior is unchanged.
 
 Source integration does not activate the export endpoint, change the installed runtime or launcher, edit live profiles, or configure a client. Commit, push, backed-up installation and client activation remain separate stages.
+
+
+## Current navigation behavior and qualification — December 12, 2026
+
+With export enabled, entering Preview reuses a completed MCP-owned result only while the full existing export-admission checks still accept that artifact. Three offline synthetic Prepare/Preview round trips passed on each of Artemis, Hephaestus and Vulcan without changing the owned context or printable G-code. Manual/imported/edited/otherwise unqualified results still follow native slicing; `already_sliced` never adopts an existing result. No ownership revision is restored or rolled back. With export disabled the existing native navigation path remains.
+
+Preview timeline edits invalidate ownership before posting the deferred event and again before model mutation. Queued events, an active edit handler and a deferred native update refuse slice/export/process admission. The native update-flag ordering is preserved. A real PausePrint edit blocked export immediately; returning to Prepare did not recover the old artifact; a genuinely new owned slice and export succeeded. Clearing a transient flag never restores the previous ownership. Normalization that changes marker data may legitimately invalidate eligibility.
+
+Independent R2 review passed the exact seven-file correction, including actual-body positive/negative controls and sanitizers. The separate full application build passed in 784.65 seconds. Native offline checks covered raw Artemis G-code and selected-plate Bambu sliced 3MF exports, independent credential scopes, unchanged printable bytes across navigation, and default-off imported raw G-code display. All four disposable sessions closed normally. Calculator connected after its private temporary-file read permission and remained displayed through a successful new owned slice; the screenshots round to identical totals, so a numerical refresh differential was not proven in this stage.
+
+These are bounded Linux synthetic checks with native Bambu SDK disabled, not real-printer/reconnect qualification. Native UI coverage exercised PausePrint on one selected plate per profile; other marker types, nesting, dropped events and saturation have focused source-test coverage. Multi-plate navigation, every native event schedule, other platforms and hardware were not newly qualified. A posted edit that is never delivered conservatively leaves MCP actions refused until Plater recreation or application reopen; native UI remains available. Prior hook/exception/CLI/custom-plate/lifecycle qualifications and limitations remain unless explicitly superseded here.
+
+Production/test bytes match the independent review and built source. Maintenance metadata records their hashes; source integration does not enable export or modify installed applications, launchers, clients, live profiles or companion services. Normal app configuration and one live filament preset changed during the qualification interval without a task write/restoration or proven attribution; no byte-identical live-state claim is made. Reconnect/session work remains on hold.

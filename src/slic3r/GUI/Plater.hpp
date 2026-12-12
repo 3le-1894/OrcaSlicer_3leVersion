@@ -562,6 +562,7 @@ public:
     void export_toolpaths_to_obj() const;
     void reslice();
     // UI thread only. No selection changes, uploads, exports or adoption of other work.
+    void mcp_note_preview_edit_queued();
     void mcp_enable_export(bool enabled);
     void mcp_capture_export_artifact();
     Mcp::ExportContext mcp_export_context() const;
