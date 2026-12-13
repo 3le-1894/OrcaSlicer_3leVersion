@@ -69,7 +69,7 @@ class TaskManager;
 
 namespace GUI{
 
-namespace Mcp { class InspectionEndpoint; class SliceActionEndpoint; class ProcessActionEndpoint; class ExportActionEndpoint; }
+namespace Mcp { class InspectionEndpoint; class SliceActionEndpoint; class ProcessActionEndpoint; class ExportActionEndpoint; class PlateActionEndpoint; }
 
 class RemovableDriveManager;
 class OtherInstanceMessageHandler;
@@ -254,6 +254,8 @@ private:
     void start_process_action_endpoint();
     std::unique_ptr<Mcp::ExportActionEndpoint> m_export_action_endpoint;
     void start_export_action_endpoint();
+    std::unique_ptr<Mcp::PlateActionEndpoint> m_plate_action_endpoint;
+    void start_plate_action_endpoint();
 #ifdef __linux__
     bool            m_opengl_initialized{ false };
 #endif

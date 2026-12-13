@@ -1,3 +1,5 @@
+#include "Mcp/PlateActionEndpoint.hpp"
+#include "Mcp/PlateActionCore.hpp"
 #include "Mcp/ExportActionEndpoint.hpp"
 #include "Mcp/ExportActionCore.hpp"
 #include "Mcp/ProcessActionEndpoint.hpp"
@@ -1093,6 +1095,7 @@ void GUI_App::post_init()
     start_slice_action_endpoint();
     start_process_action_endpoint();
     start_export_action_endpoint();
+    start_plate_action_endpoint();
     BOOST_LOG_TRIVIAL(info) << "finished post_init";
 //BBS: remove the single instance currently
 #ifdef _WIN32
@@ -1131,6 +1134,19 @@ GUI_App::GUI_App()
     // It now runs in post_init(), before the first WebView (the setup wizard) is created.
 
     reset_to_active();
+}
+
+void GUI_App::start_plate_action_endpoint()
+{
+    if (m_plate_action_endpoint || !is_editor() || is_closing() || is_recreating_gui()) return;
+    try {
+        const auto port = Mcp::PlateActionCore::requested_port(std::getenv("ORCA_MCP_PLATE_PORT"));
+        if (!port) return; // Separate default-off scope; no launcher/config changes.
+        auto endpoint = std::make_unique<Mcp::PlateActionEndpoint>();
+        std::string error;
+        if (endpoint->start(*port,error)) m_plate_action_endpoint = std::move(endpoint);
+        else BOOST_LOG_TRIVIAL(warning) << "Plate selection MCP could not start: " << error;
+    } catch (...) { BOOST_LOG_TRIVIAL(warning) << "Plate selection MCP disabled: configuration or startup unavailable"; }
 }
 
 void GUI_App::start_export_action_endpoint()
@@ -1201,6 +1217,7 @@ void GUI_App::start_inspection_endpoint()
 
 void GUI_App::shutdown()
 {
+    m_plate_action_endpoint.reset();
     m_export_action_endpoint.reset();
     m_process_action_endpoint.reset();
     m_slice_action_endpoint.reset();
@@ -2781,6 +2798,7 @@ bool GUI_App::OnInit()
 
 int GUI_App::OnExit()
 {
+    m_plate_action_endpoint.reset();
     m_export_action_endpoint.reset();
     m_process_action_endpoint.reset();
     m_slice_action_endpoint.reset();
@@ -4699,6 +4717,7 @@ void release_window_pools();
 void GUI_App::recreate_GUI(const wxString &msg_name)
 {
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "recreate_GUI enter";
+    m_plate_action_endpoint.reset();
     m_export_action_endpoint.reset();
     m_process_action_endpoint.reset();
     m_slice_action_endpoint.reset();
@@ -4763,6 +4782,7 @@ void GUI_App::recreate_GUI(const wxString &msg_name)
     start_slice_action_endpoint();
     start_process_action_endpoint();
     start_export_action_endpoint();
+    start_plate_action_endpoint();
 
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "recreate_GUI exit";
 }

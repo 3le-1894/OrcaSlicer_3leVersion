@@ -69,7 +69,7 @@ struct Artifact {
 struct Priv {
  View view;View* view3D=&view;Preview preview_object;Preview* preview=&preview_object;Sidebar sidebar_object;Sidebar* sidebar=&sidebar_object;
  Background background_process;Model model;Plates partplate_list;Timer background_process_timer,auto_reslice_timer;Worker m_worker;
- bool m_is_slicing=false,m_slice_all=false,mcp_export_enabled=true,mcp_exporting=false,m_is_publishing=false,auto_reslice_pending=false,m_need_update=false;
+ bool m_is_slicing=false,m_slice_all=false,mcp_export_enabled=true,mcp_exporting=false,m_is_publishing=false,auto_reslice_pending=false,m_need_update=false,mcp_plate_indeterminate=false;
  size_t mcp_preview_edits_queued=0;bool mcp_preview_editing=false;Canvas* m_canvas=&preview_object.canvas;
  int printer_technology=ptFFF,calculator_mutation_depth=0,process_completed_with_error=-1;
  Mcp::SliceOwner mcp_slice_owner;Artifact mcp_export_artifact;Plater plater{this};Plater* q=&plater;

@@ -10,6 +10,7 @@ add_library(libslic3r_inspection STATIC
     ${_inspection_gui}/Mcp/McpToken.cpp
     ${_inspection_gui}/Mcp/InspectionCore.cpp
     ${_inspection_gui}/Mcp/ProcessActionCore.cpp
+    ${_inspection_gui}/Mcp/PlateActionCore.cpp
     ${_inspection_gui}/Mcp/SliceActionCore.cpp
     ${_inspection_gui}/Mcp/SliceOwner.cpp
     ${_inspection_gui}/Mcp/ExportActionCore.cpp

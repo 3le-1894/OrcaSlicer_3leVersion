@@ -30,6 +30,20 @@ namespace fs = boost::filesystem;
 
 namespace {
 
+// Token directories and discovery records must use the same complete mapping.
+// A fallthrough to another action scope would overwrite its published credential.
+const char* scope_name(CredentialScope scope)
+{
+    switch (scope) {
+    case CredentialScope::Inspection: return "mcp-inspection";
+    case CredentialScope::SliceActions: return "mcp-slice-actions";
+    case CredentialScope::ProcessActions: return "mcp-process-actions";
+    case CredentialScope::ExportActions: return "mcp-export-actions";
+    case CredentialScope::PlateActions: return "mcp-plate-actions";
+    default: throw std::invalid_argument("Unknown MCP credential scope");
+    }
+}
+
 std::string path_to_utf8(const fs::path& path)
 {
 #ifdef _WIN32
@@ -103,9 +117,7 @@ std::string random_token()
 
 fs::path mcp_dir(const fs::path& datadir, CredentialScope scope)
 {
-    const fs::path dir = datadir / (scope == CredentialScope::Inspection ? "mcp-inspection" :
-        scope == CredentialScope::SliceActions ? "mcp-slice-actions" :
-        scope == CredentialScope::ProcessActions ? "mcp-process-actions" : "mcp-export-actions");
+    const fs::path dir = datadir / scope_name(scope);
 #ifndef _WIN32
     // Atomic private creation: another startup must never observe a freshly made 0755 directory.
     if (::mkdir(dir.string().c_str(), 0700) != 0 && errno != EEXIST)
@@ -205,9 +217,7 @@ std::string regenerate_token(const fs::path& datadir, std::string& err, Credenti
     return token;
 }
 
-fs::path discovery_path(const fs::path& datadir, CredentialScope scope) { return datadir / (scope == CredentialScope::Inspection ? "mcp-inspection" :
-        scope == CredentialScope::SliceActions ? "mcp-slice-actions" :
-        scope == CredentialScope::ProcessActions ? "mcp-process-actions" : "mcp-export-actions") / "server.json"; }
+fs::path discovery_path(const fs::path& datadir, CredentialScope scope) { return datadir / scope_name(scope) / "server.json"; }
 
 bool write_discovery(const fs::path& datadir, const nlohmann::json& info, std::string& err, CredentialScope scope)
 {

@@ -220,8 +220,27 @@ ObjectList::ObjectList(wxWindow* parent) :
         m_last_selected_column = new_selected_column;
 #endif //__WXMSW__
 
-        ObjectDataViewModelNode* sel_node = (ObjectDataViewModelNode*)event.GetItem().GetID();
+        // After MCP selection, programmatic notifications may arrive after the
+        // transaction (even after entering Preview). Ignore stale control events
+        // before dereferencing their item, and never reselect the native current
+        // plate: Preview's ordinary handler below may start a slice.
+        auto* plater = wxGetApp().plater();
+        const bool guarded = plater->mcp_plate_notifications_guarded();
+        if (guarded && plater->mcp_plate_selecting())
+            return;
+        // A multiselection removal can legitimately name an item other than
+        // GetSelection(). Still update object selection from the current control
+        // state, but never dereference that old item or dispatch a plate action.
+        ObjectDataViewModelNode* sel_node = nullptr;
+        if (!guarded || event.GetItem() == GetSelection())
+            sel_node = (ObjectDataViewModelNode*)event.GetItem().GetID();
         if (sel_node && (sel_node->GetType() & ItemType::itPlate)) {
+            if (guarded && sel_node->GetPlateIdx() == plater->get_partplate_list().get_curr_plate_index()) {
+                // Keep normal plate-click cleanup without entering the slice-capable
+                // selection path again. This also handles a delayed notification.
+                plater->deselect_all();
+                return;
+            }
             if (wxGetApp().plater()->is_preview_shown()) {
                 wxGetApp().plater()->select_sliced_plate(sel_node->GetPlateIdx());
             } else {

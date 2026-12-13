@@ -1,4 +1,5 @@
 #include "slic3r/GUI/Mcp/ProcessActionCore.hpp"
+#include "slic3r/GUI/Mcp/PlateActionCore.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
@@ -376,5 +377,65 @@ TEST_CASE("process HTTP credentials cannot be substituted by either existing end
     REQUIRE(data.at("state")=="applied"); REQUIRE_FALSE(data.at("preset_saved").get<bool>());
     req.body=R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"plate_slice","arguments":{}}})";
     REQUIRE(json::parse(send(server.port(),req).body).contains("error"));
+    core.stop();server.stop();
+}
+
+TEST_CASE("plate HTTP requires its own credential and dispatches only the plate catalog", "[PlateActions][McpHttp]")
+{
+    using nlohmann::json;
+    PlateActionCore core("session"); core.publish({7,1,{101,102,103},{}});
+    McpProtocol protocol(core.catalog(),core,{});
+    McpHttpServer server("plate-only-token",[&](const PostRequest& r){return protocol.handle_post(r);});
+    std::string error; REQUIRE(server.start(0,error));
+    Request req;
+    req.body=R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"plate_select","arguments":{"request_id":"one","context":"session:7","plate":2}}})";
+    for(const char* token:{"test-token","separate-action-token","process-only-token","export-only-token"}) {
+        req.token=token; REQUIRE(send(server.port(),req).status==401); REQUIRE_FALSE(core.take_start());
+    }
+    req.token="plate-only-token";
+    for(int i=0;i<2;++i) {
+        const auto response=send(server.port(),req); REQUIRE(response.status==200);
+        REQUIRE_FALSE(json::parse(response.body).at("result").value("isError",false));
+    }
+    REQUIRE(core.take_start()); REQUIRE_FALSE(core.take_start());core.update("one",{"succeeded","selected",2,true});
+    req.body=R"({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"slice_export","arguments":{}}})";
+    REQUIRE(json::parse(send(server.port(),req).body).contains("error"));
+    req.body=R"({"jsonrpc":"2.0","id":3,"method":"tools/list"})";
+    const auto result=json::parse(send(server.port(),req).body).at("result");
+    REQUIRE(result.at("tools").size()==3);
+    core.stop();server.stop();
+}
+
+TEST_CASE("plate HTTP normalization preserves canonical retries and selection guards", "[PlateActions][McpHttp][Regression]")
+{
+    using nlohmann::json;
+    PlateActionCore core("wire"); core.publish({9,1,{101,102,103},{}});
+    McpProtocol protocol(core.catalog(),core,{});
+    McpHttpServer server("plate-wire-token",[&](const PostRequest& r){return protocol.handle_post(r);});
+    std::string error; REQUIRE(server.start(0,error));
+    Request req; req.token="plate-wire-token";
+    auto invoke=[&](json value,const char* id="canonical",const char* context="wire:9") {
+        req.body=json{{"jsonrpc","2.0"},{"id",1},{"method","tools/call"},
+          {"params",{{"name","plate_select"},{"arguments",{{"request_id",id},{"context",context},{"plate",value}}}}}}.dump();
+        const auto response=send(server.port(),req);REQUIRE(response.status==200);
+        return json::parse(response.body).at("result");
+    };
+    // Shared argument normalization is deliberately retained; direct core typing remains strict.
+    REQUIRE_FALSE(invoke("2").value("isError",false));
+    REQUIRE_FALSE(invoke(2).value("isError",false));
+    auto start=core.take_start(); REQUIRE(start); REQUIRE(start->plate==2); REQUIRE_FALSE(core.take_start());
+    core.update("canonical",{"succeeded","selected",2,true});
+    core.publish({10,3,{101,102,103},{}});
+    const auto replay=invoke("2");REQUIRE_FALSE(replay.value("isError",false));
+    const auto receipt=json::parse(replay.at("content")[0].at("text").get<std::string>());
+    REQUIRE(receipt.at("state")=="succeeded"); REQUIRE_FALSE(core.take_start());
+    REQUIRE(invoke(3).value("isError",false)); // Changed target under the same request ID.
+    REQUIRE(invoke("2","stale").value("isError",false));
+    for(const auto& value:{json(0),json(4),json(1.5),json("nonsense"),json(true),json(nullptr)}) {
+        REQUIRE(invoke(value,"invalid","wire:10").value("isError",false));
+        REQUIRE_FALSE(core.take_start());
+    }
+    req.token="wrong-token";
+    REQUIRE(send(server.port(),req).status==401); REQUIRE_FALSE(core.take_start());
     core.stop();server.stop();
 }

@@ -1,6 +1,7 @@
 #include "Mcp/ProcessEditGuard.hpp"
 #include "libslic3r/CustomPlateConfig.hpp"
 #include "Plater.hpp"
+#include "Mcp/ModalGuard.hpp"
 #include "../Utils/NetworkAgent.hpp"
 #include "../Utils/NetworkAgentFactory.hpp"
 #include "libslic3r/Config.hpp"
@@ -6904,6 +6905,12 @@ struct Plater::priv
     Mcp::ExportArtifact mcp_export_artifact;
     bool mcp_export_enabled = false, mcp_exporting = false;
     unsigned mcp_process_mutation_depth = 0;
+    unsigned mcp_plate_mutation_depth = 0;
+    // The notification fence survives the transaction/endpoint: deferred native
+    // tree events must not turn a finished selection into a Preview reslice.
+    bool mcp_plate_notifications_guarded = false, mcp_plate_indeterminate = false;
+    mutable std::string mcp_plate_fingerprint;
+    mutable uint64_t mcp_plate_revision = 0;
     mutable std::string mcp_process_fingerprint;
     mutable uint64_t mcp_process_revision = 0;
     bool mcp_slice_starting = false;
@@ -20479,6 +20486,131 @@ Mcp::ExportResult Plater::mcp_export_slice(const Mcp::ExportActionCore::Start& r
 
 bool Plater::mcp_process_editing() const { return p->mcp_process_mutation_depth != 0; }
 
+bool Plater::mcp_plate_selecting() const { return p->mcp_plate_mutation_depth != 0; }
+bool Plater::mcp_plate_notifications_guarded() const { return p->mcp_plate_notifications_guarded; }
+
+Mcp::PlateContext Plater::mcp_plate_context() const
+{
+    wxASSERT(wxIsMainThread());
+    static_assert(PartPlateList::MAX_PLATES_COUNT == 36, "Update MCP plate bounds with the native limit");
+    Mcp::PlateContext out;
+    auto& app = wxGetApp();
+    if (app.is_closing() || app.is_recreating_gui() || !app.preset_bundle || !app.app_config ||
+        p->calculator_mutation_depth || p->mcp_plate_indeterminate) {
+        out.refusal = "gui_unavailable_or_selection_uncertain"; return out;
+    }
+    if (p->printer_technology != ptFFF || m_only_gcode) {out.refusal = "fff_project_required"; return out;}
+    // First scope intentionally refuses Preview; do not navigate views to obtain admission.
+    if (!is_view3D_shown()) {out.refusal = "prepare_view_required"; return out;}
+    const auto state = p->background_process.state();
+    if (Mcp::native_modal_open() || m_tracking_popup_menu || p->mcp_exporting || !p->m_worker.is_idle() ||
+        (state != BackgroundSlicingProcess::STATE_INITIAL && state != BackgroundSlicingProcess::STATE_IDLE) ||
+        p->m_is_slicing || p->m_slice_all || p->m_is_publishing || p->background_process.is_export_scheduled() ||
+        p->background_process.is_upload_scheduled() || !Mcp::slice_terminal(p->mcp_slice_owner.result().state) ||
+        p->mcp_slice_owner.result().state == Mcp::SliceState::Indeterminate) {
+        out.refusal = "native_busy_or_completion_pending"; return out;
+    }
+    if (p->mcp_preview_edits_queued || p->mcp_preview_editing || p->need_update() ||
+        p->background_process_timer.IsRunning() || p->auto_reslice_pending || p->auto_reslice_timer.IsRunning()) {
+        out.refusal = "native_update_pending"; return out;
+    }
+    if (app.app_config->get("background_processing") == "1" || app.app_config->get_bool("auto_slice_after_change")) {
+        out.refusal = "disable_automatic_slicing_before_selection"; return out;
+    }
+    // is_in_editing_mode() is not a pure query (BrimEars writes model state) and
+    // currently returns false for active tools. Do not call it from this context.
+    if (p->view3D->is_dragging() ||
+        p->view3D->get_canvas3d()->get_gizmos_manager().get_current_type() != GLGizmosManager::Undefined) {
+        out.refusal = "editing_in_progress"; return out;
+    }
+    if (p->sidebar->has_broken_mixed_filament()) {out.refusal = "broken_filament_identity"; return out;}
+    const auto count = p->partplate_list.get_plate_count();
+    out.selected = p->partplate_list.get_curr_plate_index() + 1;
+    if (count < 1 || count > int(PartPlateList::MAX_PLATES_COUNT) || out.selected < 1 || out.selected > count) {
+        out.refusal = "invalid_native_plate_context"; return out;
+    }
+    // Private length-delimited identity includes project epoch/model, native ownership,
+    // ordered stable plate IDs and every plate override/composed setting. No raw settings
+    // or macros enter a tool response. A->B->A never recovers an older revision.
+    std::string fingerprint;
+    auto append = [&](const std::string& value) {
+        if (value.size() > (2u << 20) || fingerprint.size() + value.size() + 32 > (2u << 20))
+            throw std::runtime_error("plate_selection_configuration_limit");
+        fingerprint += std::to_string(value.size()) + ":" + value;
+    };
+    append(std::to_string(p->calculator_epoch)); append(std::to_string(model().id().id));
+    append(std::to_string(p->mcp_slice_owner.revision())); append(std::to_string(out.selected));
+    auto config_identity = [&](const DynamicPrintConfig& config) {
+        const auto keys = config.keys();
+        append(std::to_string(keys.size()));
+        for (const auto& key : keys) {append(key); append(config.option(key)->serialize());}
+    };
+    const auto full = app.preset_bundle->full_config(false);
+    config_identity(full);
+    append(std::to_string(count));
+    for (int i = 0; i < count; ++i) {
+        auto* plate = p->partplate_list.get_plate(i);
+        if (!plate) {out.refusal = "invalid_native_plate_context"; return out;}
+        out.ids.push_back(plate->id().id); append(std::to_string(plate->id().id));
+        config_identity(*plate->config());
+    }
+    if (fingerprint != p->mcp_plate_fingerprint) {p->mcp_plate_fingerprint = std::move(fingerprint); ++p->mcp_plate_revision;}
+    out.revision = p->mcp_plate_revision;
+    return out;
+}
+
+Mcp::PlateResult Plater::mcp_select_plate(const Mcp::PlateActionCore::Start& request)
+{
+    wxASSERT(wxIsMainThread());
+    const auto context = mcp_plate_context(); // Execution-time check, on the UI owner.
+    if (!context.refusal.empty()) return {"rejected",context.refusal};
+    if (request.context.revision != context.revision || request.context.ids != context.ids ||
+        request.context.selected != context.selected)
+        return {"superseded","context_changed_before_start"};
+    if (request.plate < 1 || size_t(request.plate) > context.ids.size()) return {"rejected","no_such_plate"};
+    // Native select_plate snapshots even on an invalid/same target. Do not enter it.
+    if (request.plate == context.selected) return {"succeeded","already_selected",context.selected,false};
+    CalculatorMutationGuard calculator_guard(p->calculator_mutation_depth);
+    CalculatorMutationGuard selection_guard(p->mcp_plate_mutation_depth);
+    p->mcp_plate_notifications_guarded = true;
+    p->mcp_slice_owner.changed(); // Revoke before any callback/nested event can observe a switch.
+    p->mcp_export_artifact.clear(); // Never adopt a cached result on the newly selected plate.
+    const auto run = p->background_process.run_id();
+    const auto model_id = model().id().id;
+    const auto epoch = p->calculator_epoch;
+    try {
+        const int ret = select_plate(request.plate - 1, false);
+        auto stable = [&] {
+            if (ret || wxGetApp().is_closing() || wxGetApp().is_recreating_gui() ||
+                p->mcp_plate_indeterminate || model().id().id != model_id || p->calculator_epoch != epoch ||
+                p->partplate_list.get_plate_count() != int(context.ids.size()) ||
+                p->partplate_list.get_curr_plate_index() + 1 != request.plate ||
+                p->background_process.run_id() != run || p->background_process.running() ||
+                !is_view3D_shown() || p->view3D->is_dragging() ||
+                p->view3D->get_canvas3d()->get_gizmos_manager().get_current_type() != GLGizmosManager::Undefined)
+                return false;
+            for (size_t i = 0; i < context.ids.size(); ++i) {
+                const auto* plate = p->partplate_list.get_plate(int(i));
+                if (!plate || plate->id().id != context.ids[i]) return false;
+            }
+            return true;
+        };
+        auto uncertain = [&]() -> Mcp::PlateResult {
+            p->mcp_plate_indeterminate = true;
+            return {"indeterminate","native_selection_changed_inspect_before_retry"};
+        };
+        if (!stable()) return uncertain();
+        // A nested callback may have activated a tool or replaced the project.
+        // Check before cleanup so deselection never commits/closes that new tool.
+        deselect_all();
+        if (!stable()) return uncertain();
+        return {"succeeded","selected",request.plate,true};
+    } catch (...) {
+        p->mcp_plate_indeterminate = true;
+        return {"indeterminate","native_selection_exception_inspect_before_retry"};
+    }
+}
+
 Mcp::ProcessContext Plater::mcp_process_context() const
 {
     wxASSERT(wxIsMainThread());
@@ -20610,7 +20742,7 @@ Mcp::SliceContext Plater::mcp_slice_context() const
     auto* plate = p->partplate_list.get_curr_plate();
     Mcp::SliceContext out{p->mcp_slice_owner.revision(), p->partplate_list.get_curr_plate_index() + 1, {}};
     auto& app = wxGetApp();
-    if (app.is_closing() || app.is_recreating_gui() || !app.preset_bundle || p->calculator_mutation_depth != 0)
+    if (app.is_closing() || app.is_recreating_gui() || !app.preset_bundle || p->calculator_mutation_depth != 0 || p->mcp_plate_indeterminate)
         out.refusal = "gui_unavailable";
     else if (p->printer_technology != ptFFF || m_only_gcode)
         out.refusal = "fff_project_required";
@@ -20710,6 +20842,8 @@ void Plater::mcp_release_slice()
 //BBS: add multiple plate reslice logic
 void Plater::reslice()
 {
+    // Selection is never permission to slice, even through a nested native callback.
+    if (p->mcp_plate_mutation_depth) {p->mcp_plate_indeterminate = true; return;}
     if (!p->mcp_slice_starting) p->mcp_slice_owner.changed();
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(", Line %1%: enter, process_completed_with_error=%2%")%__LINE__ %p->process_completed_with_error;
     // There is "invalid data" button instead "slice now"
@@ -22631,6 +22765,7 @@ int Plater::select_plate(int plate_index, bool need_slice)
 
 int Plater::select_sliced_plate(int plate_index, bool skip_zoom)
 {
+    if (p->mcp_plate_mutation_depth) {p->mcp_plate_indeterminate = true; return -1;}
     int ret = 0;
     BOOST_LOG_TRIVIAL(info) << "select_sliced_plate plate_idx=" << plate_index;
 

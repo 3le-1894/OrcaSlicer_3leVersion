@@ -4,6 +4,7 @@
 #include "Mcp/SliceOwner.hpp"
 #include "Mcp/ExportActionCore.hpp"
 #include "Mcp/ProcessActionCore.hpp"
+#include "Mcp/PlateActionCore.hpp"
 
 #include <memory>
 #include <vector>
@@ -568,6 +569,10 @@ public:
     Mcp::ExportContext mcp_export_context() const;
     Mcp::ExportResult mcp_export_slice(const Mcp::ExportActionCore::Start&, const std::string& root);
     bool mcp_process_editing() const;
+    bool mcp_plate_selecting() const;
+    bool mcp_plate_notifications_guarded() const;
+    Mcp::PlateContext mcp_plate_context() const;
+    Mcp::PlateResult mcp_select_plate(const Mcp::PlateActionCore::Start& request);
     Mcp::ProcessContext mcp_process_context() const;
     Mcp::ProcessResult mcp_apply_process(uint64_t revision, const nlohmann::json& changes);
     Mcp::SliceContext mcp_slice_context() const;
