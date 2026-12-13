@@ -211,7 +211,9 @@
     "src/slic3r/GUI/Mcp/PlateActionCore.hpp",
     "src/slic3r/GUI/Mcp/PlateActionEndpoint.cpp",
     "src/slic3r/GUI/Mcp/PlateActionEndpoint.hpp",
-    "tests/inspection/test_plate_actions.cpp"
+    "tests/inspection/test_plate_actions.cpp",
+    "scripts/test_contour_compensation.py",
+    "scripts/fixtures/contour_compensation.cpp.inc"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
@@ -270,7 +272,7 @@
     "src/libslic3r/PrintConfig.hpp": "b9db567e437ceaf99c8ad3fc61e86b778991948fde5b4f0582154f4eda0871e7",
     "src/libslic3r/calib.cpp": "fcb8366e9cef527f30a99d2ec945ed500e7cf801fbed5d2914e5402978f8c2f1",
     "src/libslic3r/calib.hpp": "201033855733a033b464eddeb178c002ba1260c8e7c5ddd1d33447756965ac77",
-    "src/slic3r/GUI/CalibrationPanel.cpp": "496df97f0b558da64c92306b7d3ca6f55b8e00105c99f21b896a9f0951e80f93",
+    "src/slic3r/GUI/CalibrationPanel.cpp": "fca3f89bb7956d2f9eda432f5a45e211f2d2ec1d3234683607d3d934f15f043a",
     "src/slic3r/GUI/PresetComboBoxes.cpp": "821957eced614a7d6868fd1cd1e5d1acc1c4b7a902c81f6e63a759ae06f6d368",
     "src/slic3r/GUI/PresetComboBoxes.hpp": "dadfbcede86678afbec3ee7d56cf105ac117450795faf84162af49cd125fb055",
     "src/slic3r/GUI/calib_dlg.cpp": "175eb4b6a37d0a036534447623e0bf885075206f48ad8fcca55addfa334a4de1",
@@ -326,7 +328,7 @@
     "src/OrcaSlicer.cpp": "9a0e16a50214957397fce344caa5530df1a4b142c730278da3424370233a7803",
     "tests/fff_print/test_multifilament.cpp": "cb7e995c097e067bcd06beb86195aca82e07057fa746418e19338b8adba0b4a1",
     "tests/libslic3r/test_config_variant_expansion.cpp": "ca96923f954b1cb9bec194ac173e54eed4e966c77b61d0605163c76519798ae1",
-    "tools/3le-maintenance/README.md": "962e258d537434448b94eb6b891c55f7bfeeeb6c671b5655de9b6e3abcca99a7",
+    "tools/3le-maintenance/README.md": "bea3be4dbf96954d1fe36b167288f348fb2527be0b6546ade7f5b8e4800f3108",
     "scripts/test_lan_connection_callbacks.py": "4739eb9ef20f1973d8a26cf94e1516c58ca08651e20f655979c3f4c6dd2359fa",
     "src/libslic3r/CMakeLists.txt": "e5cc3d18368004f7645bad1428ba7c4a4dcf55fa3f7a7fc55b93751a6ba593b8",
     "src/libslic3r/Format/bbs_3mf.cpp": "37a9b2be872de81bbc49468a55284685142609714d8f5a9d7778d73bde78f015",
@@ -412,7 +414,9 @@
     "src/slic3r/GUI/Mcp/PlateActionCore.hpp": "d3dd286516428a5f8d0371871a79dd8f63988450b70ab28faaed8beeeed7f30b",
     "src/slic3r/GUI/Mcp/PlateActionEndpoint.cpp": "230c63fd1bca49ae477a6275c1a72571aa0c0a26ec62dbe79e4948d6bfc7f8e8",
     "src/slic3r/GUI/Mcp/PlateActionEndpoint.hpp": "be687495c7c7d3abf4de7923b38fe11ca689accf2b92e4653ba1b011c06e8892",
-    "tests/inspection/test_plate_actions.cpp": "d9195c6753e58fca5f071033005ee1782cd2d9a9b096b4d5ff46b58b00b300a7"
+    "tests/inspection/test_plate_actions.cpp": "d9195c6753e58fca5f071033005ee1782cd2d9a9b096b4d5ff46b58b00b300a7",
+    "scripts/test_contour_compensation.py": "8e6ec8f8faee8ed83e90829969c9463beba17a5cbd8fb40fab108e4b94131d04",
+    "scripts/fixtures/contour_compensation.cpp.inc": "132aef34ff5dbf0581c3a17dbf3acf24278498863f1cb093ab6ff097587ae651"
   },
   "external_tools": {
     "uv": {
@@ -649,6 +653,21 @@
       "scope": "Separate default-off existing-plate selection in Prepare, bounded UI queue and canonical retries, sameplate no-op, real-switch ownership revocation, calculator/customplate/identity guards retained.",
       "qualification": "Independent R4 review/full isolated build/bounded Linux offline GUI; R5 docs/HTTP-test-only delta reviewed with full application equivalence. MCP HTTP102cases1705assertions; seven fresh native slices and exports,3QAprofiles,custom recipes,calculator numerical refresh,project/session persistence/refusal,4cleanexits.",
       "known_limitation": "Prepare-only, auto/background slicing off, all active gizmos refused; legacy helper outside new scope unchanged. No real SDK/reconnect/hardware/other-platform qualification; private startup permission/settings timeout artifacts not fixed. Earlier scope limits retained; reconnect patch AND review remain held."
+    },
+    {
+      "id": "ORCA-CONTOUR-ROUNDING-R2",
+      "base_commit": "bf8a917f952d4f2ef29ea7c468319337c4a0124b",
+      "reviewed_patch_sha256": "f2e46f20ec7d6eabe6018c3f4fa5ed2b054a2eb53c99f699a9bd11e1a8afd4d5",
+      "reviewed_source_manifest_sha256": "cd6e73918512e1dfb7a8c11bb51711a7f9ec95c70ebb855bb6fc04d2164af449",
+      "review_results_sha256": "4f9e831ef6282e21b563d1841e13472cdc885e02e7e5c45a49bf868357383421",
+      "review_report_sha256": "d4d015b6524dfe0af964160f3850acc9b34adcde254ebbe50ec9eb34326d360d",
+      "candidate_binary_sha256": "aa6b80265a079666a7b390f00e6b2e9d20fcb3cac8964934f20739451c736720",
+      "application_results_sha256": "e839105d124ed454c369c4e39df7356626fe4f4e1ee3e74b16c03f6291c0ccbe",
+      "application_report_sha256": "915093130688e0ce046a1d7c4e88a0d3160be0580aceb8838bbf70e968cca8fd",
+      "application_seal_sha256": "0dfd37d9272ce2c2bf742a5bc5be8b33952aae050a6bcda50bb5ec9b6ef1cc1e",
+      "scope": "Round combined contour test-baseline/diameter correction to two decimals before current-process apply and display; preserve input/average precision, noncompounding and existing guards.",
+      "qualification": "Independent review29cases161assertions, expanded43cases223assertionsASanUBSan, R1/baseline14/61expected negatives; full isolated application target with matched cache; seven native saved-config GUI cases, cold reopen/resave,2cleanexits and private cleanup.",
+      "known_limitation": "Arithmetic-scale float-noise tolerance, not arbitrary-precision decimal parsing. Linux GTK/C.UTF-8 synthetic Artemis GUI; no repeated Bambu/hardware/SDK/otherplatform qualification. Private hints cache changes are normal; saved preset JSON/info remained. Unused reconnect candidate/review discarded; earlier unrelated limits retained."
     }
   ]
 }

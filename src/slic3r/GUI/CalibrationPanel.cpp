@@ -19,6 +19,7 @@
 #include <wx/clipbrd.h>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include "libslic3r/XYShrinkageCalibration.hpp"
 
 #include "DeviceCore/DevManager.h"
@@ -114,7 +115,14 @@ public:
                 const double average = d1 / 3.0 + d2 / 3.0 + d3 / 3.0;
                 // Retain the compensation used for this print as the baseline:
                 // applying the same measurements again must not compound it.
-                const double suggested = offset + (50.0 - average) * 0.5;
+                const double correction = offset + (50.0 - average) * 0.5;
+                // Decimal ties can land just below their boundary after converting
+                // inputs and subtracting nearly equal diameters. Correct only noise
+                // at the arithmetic's floating-point scale before rounding once.
+                const double tolerance = 8. * std::numeric_limits<double>::epsilon() *
+                    std::max({50., std::abs(offset), std::abs(average)});
+                const double rounded = std::round((correction + std::copysign(tolerance, correction)) * 100.) / 100.;
+                const double suggested = rounded == 0. ? 0. : rounded; // Avoid displaying negative zero.
                 auto* print_tab = wxGetApp().get_tab(Preset::TYPE_PRINT);
                 auto* plater = wxGetApp().plater();
                 if (std::isfinite(suggested) && print_tab && plater && wxGetApp().preset_bundle) {
@@ -123,7 +131,7 @@ public:
                     print_tab->load_config(updated);
                     plater->on_config_change(wxGetApp().preset_bundle->full_config());
                     m_result->SetLabel(wxString::Format(_L("Average diameter: %s mm\nApplied X-Y contour compensation: %s mm\nSave your process preset to keep this value."),
-                        wxString::Format("%.4f", average), wxString::Format("%.4f", suggested)));
+                        wxString::Format("%.4f", average), wxString::Format("%.2f", suggested)));
                 } else {
                     m_result->SetLabel(_L("Unable to apply compensation. Check the measurements and active process preset."));
                 }

@@ -1,3 +1,19 @@
+# Current maintenance source update — contour calibration rounding, December 13, 2026
+
+Integrated the exact independently reviewed three-file R2 correction on `bf8a917f952d4f2ef29ea7c468319337c4a0124b`, patch SHA256 `f2e46f20ec7d6eabe6018c3f4fa5ed2b054a2eb53c99f699a9bd11e1a8afd4d5`. Contour calibration rounds the full combined test baseline and diameter correction before applying it, and displays the final value to two decimals. Baseline/measurement inputs and displayed average retain precision; repeated application keeps the original test baseline. Negative zero displays as 0.00. No automatic preset save is added.
+
+R1's simple binary rounding failed ordinary decimal boundaries. Reviewed R2 corrects only arithmetic-scale representation/cancellation noise before rounding once, with clear-neighbor regressions bounding any bias. This is not exact arbitrary-precision decimal parsing or an expanded input-domain contract. Existing finite-input/current-process guards remain. The failed R1 gate remains historical evidence.
+
+Independent R2 review passed with no must-fix findings: actual handler29cases/161assertions; reviewer-expanded43cases/223assertions under ASan/UBSan; R1/baseline14/61 expected negative failures. The full isolated OrcaSlicer target passed29.15seconds using a separate matched qualified cache, not a from-zero build. Qualified binary SHA256 `aa6b80265a079666a7b390f00e6b2e9d20fcb3cac8964934f20739451c736720`. Exact reviewed production/test bytes are integrated; no integration-stage native rebuild is required.
+
+Bounded native Linux GTK/C.UTF-8 checks on synthetic Artemis verified seven displayed/applied cases through native saved-project configuration: diameter ties produce ±0.01, baseline ±1.005 produces ±1.01, combined inputs produce0.05, repeated apply does not compound, invalid input retains prior value and signed zero displays0.00. A cold reopen/resave preserves0.05. Other print settings/canonical process identity and saved synthetic preset JSON/info remain; only native hints.cereal cache changed. Both private native phases exited0 and private display/auth cleanup passed. No slicing, preset save or real printer command occurred.
+
+Limits: native GUI qualification is offline synthetic Artemis/non-Bambu on Linux; no repeated Bambu availability, hardware, real SDK or other-platform qualification. Shared handler/source behavior is reviewed. Native cache bookkeeping is not promised unchanged. Earlier unrelated limitations remain. The unfinished reconnect candidate AND review were discarded by owner and remain absent; historical records are retained. QR/HTTPS and other unrelated holds remain unchanged.
+
+Only reviewed source/test identities, required-tracked entries and this qualification record change. Unrelated pins, tools/dependencies/cache, ancestry/branch/clean-commit and packaging/rollback safeguards remain. This stage prepares source and a commit proposal; it creates no commit, push, native build, installation, live-profile/config change or service action. The real gate must refuse staged/uncommitted source; positive real clean-commit verification follows separately authorized commit creation.
+
+---
+
 # Current maintenance source update — MCP existing-plate selection, December 13, 2026
 
 Integrated the exact independently reviewed 22-file R5 candidate on `e749906cb300a0fac04e7b3202bd84a9f027595e`, patch SHA256 `d04f012201a5467632fd5e13c1519e903cd25981ff4e7027d9611b48c64f1cb3`. A fifth, separate default-off scope (`ORCA_MCP_PLATE_PORT`, `mcp-plate-actions`) adds only `plate_selection_context`, `plate_select` and `plate_selection_status`. Existing catalogs remain 4/4/3/3. Prepare-only selection requires automatic/background slicing off. No launcher/client activation, model import/arrangement, preset save, implicit slice/export or printer command is added.
