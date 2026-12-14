@@ -1259,3 +1259,37 @@ TEST_CASE("Legacy column repair cannot turn Direct Drive metadata into Bowden id
     REQUIRE(config.option<ConfigOptionStrings>("filament_extruder_variant")->size() == 2);
     CHECK_THROWS_AS(legacy_column_slice(config), SlicingError);
 }
+
+
+TEST_CASE("The travel to the next object keeps the height left by a filament change", "[MultiFilament][SequentialToolchange][Regression]")
+{
+    const int cube_size = 4;
+    const double z_hop = 0.4;
+    const double change_lift = GENERATE(0., 0.4, 3.);
+    const double z_offset = GENERATE(-0.15, 0., 0.2);
+    CAPTURE(change_lift, z_offset);
+    auto config = multifilament_config(2, {
+        {"gcode_flavor", "klipper"}, {"layer_height", 0.2}, {"initial_layer_print_height", 0.2},
+        {"z_hop", z_hop}, {"z_offset", z_offset}, {"enable_prime_tower", 0},
+        {"print_sequence", "by object"}, {"skirt_loops", 0}, {"brim_type", "no_brim"},
+        {"change_filament_gcode", "G1 Z{max_layer_z + " + std::to_string(change_lift) + "} ; sequential tool-change height"},
+    });
+    const auto output = slice_with_object_overrides({cube(cube_size),cube(cube_size)}, config,
+                                                   {{},{{"extruder","2"}}});
+    double last_transition_z = -1.;
+    bool awaiting_travel = false;
+    unsigned changes = 0;
+    GCodeReader reader;
+    reader.parse_buffer(output, [&](GCodeReader&, const GCodeReader::GCodeLine& line) {
+        if (!line.cmd_is("G1") && !line.cmd_is("G0")) return;
+        if (line.comment().find("sequential tool-change height") != std::string_view::npos) {
+            last_transition_z = -1.; awaiting_travel = true; ++changes;
+        } else if (awaiting_travel) {
+            if (line.has_x() || line.has_y()) awaiting_travel = false;
+            else if (line.has_z()) last_transition_z = line.z();
+        }
+    });
+    REQUIRE(changes >= 2);
+    REQUIRE_FALSE(awaiting_travel);
+    CHECK(last_transition_z >= cube_size + std::max(change_lift,z_hop) - EPSILON);
+}

@@ -213,11 +213,14 @@
     "src/slic3r/GUI/Mcp/PlateActionEndpoint.hpp",
     "tests/inspection/test_plate_actions.cpp",
     "scripts/test_contour_compensation.py",
-    "scripts/fixtures/contour_compensation.cpp.inc"
+    "scripts/fixtures/contour_compensation.cpp.inc",
+    "src/slic3r/GUI/GUI.cpp",
+    "scripts/test_correctness_batch3.py",
+    "scripts/fixtures/correctness_batch3.cpp.inc"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
-    "src/slic3r/GUI/Plater.cpp": "e9f48881eefac5a23477586f43623ef3cec759041f3550d86d7cec57ec576fb0",
+    "src/slic3r/GUI/Plater.cpp": "070934ec6b250a2e404a68f6bb84a185613b3e711a99a97d31ce741e6f4a3d66",
     "src/slic3r/GUI/Plater.hpp": "6583c2fc4c911e87e837a8857db079d9b5bfa1e1525054c3949b4526b4e63c44",
     "src/slic3r/GUI/BackgroundSlicingProcess.cpp": "0756c2e961c7c93ffd5d8030a6ad9d2ee00599dc7b28c8a23342efe770100b7c",
     "src/slic3r/GUI/BackgroundSlicingProcess.hpp": "e9a86c9a53b749a51cc890c53ab7df7031846055a01b2c583d0bd90b4701da07",
@@ -266,7 +269,7 @@
     "tools/3le-maintenance/native-fixtures/registration.cpp": "453c1efc46194b90780fbd8834720d2a51252e5c9cc389d6a6a0d422e00b7de5",
     "tools/3le-maintenance/native-fixtures/SNIPPETS.json": "8f84f208386188903ca940fe4c15189b5e73c2ae23e32c444d393a12fc5ff764",
     "tools/3le-maintenance/dependency-hashes.json": "336309a82b28e814690ca477cf1cb408e6b8258b699f6c8bdbacb339ea013407",
-    "src/libslic3r/GCode.cpp": "8992ceb2ddb116810424dd843fd3e913a1d2afdbe217d8b71eaeee249db1a80a",
+    "src/libslic3r/GCode.cpp": "e8a2659717be2dc1ac29b781963283ec3ef5fd05a955e1895886baa7e8169c0c",
     "src/libslic3r/GCode/ToolOrdering.cpp": "46d23fceda0c4775c56e26c9de36ea8ee11af548c70a01816b365f82cf4aebc0",
     "src/libslic3r/PrintApply.cpp": "e4723455353804cc718522c3fdb1ac71b24ac6773ca437b57a66d3a3cbc37cf4",
     "src/libslic3r/PrintConfig.hpp": "b9db567e437ceaf99c8ad3fc61e86b778991948fde5b4f0582154f4eda0871e7",
@@ -326,9 +329,9 @@
     "src/slic3r/GUI/SavePresetDialog.hpp": "b960416cd1eb98f782cee0907ae4906626cc8126a7ef6c08577fdd17adb7d4a1",
     "tests/libslic3r/test_preset_bundle_loading.cpp": "42f354b53a7146ea2ae6877511c9e7a72dc16468fb66ea10ebaa6276bf363e04",
     "src/OrcaSlicer.cpp": "9a0e16a50214957397fce344caa5530df1a4b142c730278da3424370233a7803",
-    "tests/fff_print/test_multifilament.cpp": "cb7e995c097e067bcd06beb86195aca82e07057fa746418e19338b8adba0b4a1",
+    "tests/fff_print/test_multifilament.cpp": "b74e1957e8c769371075aa633e3f52294684192d42817689b0aeece762b188b1",
     "tests/libslic3r/test_config_variant_expansion.cpp": "ca96923f954b1cb9bec194ac173e54eed4e966c77b61d0605163c76519798ae1",
-    "tools/3le-maintenance/README.md": "bea3be4dbf96954d1fe36b167288f348fb2527be0b6546ade7f5b8e4800f3108",
+    "tools/3le-maintenance/README.md": "95938c667cd330c86fcc6fe2acedc28ef098118e06c0fa5599b8736e65820195",
     "scripts/test_lan_connection_callbacks.py": "4739eb9ef20f1973d8a26cf94e1516c58ca08651e20f655979c3f4c6dd2359fa",
     "src/libslic3r/CMakeLists.txt": "e5cc3d18368004f7645bad1428ba7c4a4dcf55fa3f7a7fc55b93751a6ba593b8",
     "src/libslic3r/Format/bbs_3mf.cpp": "37a9b2be872de81bbc49468a55284685142609714d8f5a9d7778d73bde78f015",
@@ -416,7 +419,10 @@
     "src/slic3r/GUI/Mcp/PlateActionEndpoint.hpp": "be687495c7c7d3abf4de7923b38fe11ca689accf2b92e4653ba1b011c06e8892",
     "tests/inspection/test_plate_actions.cpp": "d9195c6753e58fca5f071033005ee1782cd2d9a9b096b4d5ff46b58b00b300a7",
     "scripts/test_contour_compensation.py": "8e6ec8f8faee8ed83e90829969c9463beba17a5cbd8fb40fab108e4b94131d04",
-    "scripts/fixtures/contour_compensation.cpp.inc": "132aef34ff5dbf0581c3a17dbf3acf24278498863f1cb093ab6ff097587ae651"
+    "scripts/fixtures/contour_compensation.cpp.inc": "132aef34ff5dbf0581c3a17dbf3acf24278498863f1cb093ab6ff097587ae651",
+    "src/slic3r/GUI/GUI.cpp": "36423d24f004283b1f30221b2daf74acadeff74162949ede40cb990ef91a9baa",
+    "scripts/test_correctness_batch3.py": "8d73ed7d49c3535ec50a885ba6f0d33b2708a6d35b9d4acb10f68a32e29a5455",
+    "scripts/fixtures/correctness_batch3.cpp.inc": "898c9dc088d6dc89bcfc2281765051eaa361d4088e981a2f01d92903ed807adf"
   },
   "external_tools": {
     "uv": {
@@ -668,6 +674,28 @@
       "scope": "Round combined contour test-baseline/diameter correction to two decimals before current-process apply and display; preserve input/average precision, noncompounding and existing guards.",
       "qualification": "Independent review29cases161assertions, expanded43cases223assertionsASanUBSan, R1/baseline14/61expected negatives; full isolated application target with matched cache; seven native saved-config GUI cases, cold reopen/resave,2cleanexits and private cleanup.",
       "known_limitation": "Arithmetic-scale float-noise tolerance, not arbitrary-precision decimal parsing. Linux GTK/C.UTF-8 synthetic Artemis GUI; no repeated Bambu/hardware/SDK/otherplatform qualification. Private hints cache changes are normal; saved preset JSON/info remained. Unused reconnect candidate/review discarded; earlier unrelated limits retained."
+    },
+    {
+      "id": "ORCA-CORRECTNESS-BATCH3-R1",
+      "base_commit": "38065886820803267f628d71774301c62407c4c3",
+      "upstream_commits": {
+        "18153": "1a941224107802eb426758bd6d5005c6c370c951",
+        "18356": "03ad35000c41e493d90dd7f15e63a24c528def28",
+        "15447": "6d34b3c8057ce7ad8970e4e665285ddc0795ae8e"
+      },
+      "reviewed_patch_sha256": "d781e79f343470ba6a0bd1548745e49d0c73d2d4a350f5f64187bfc2da5581c2",
+      "reviewed_source_manifest_sha256": "0e64cc71ca21dc26e8f1d41f3a63392fd5ae34498c71b7dc88bccf0b84727b2d",
+      "candidate_results_sha256": "4e244085254509884ac822f3eaab37c3eb21ac9b28fc4fe5449ae3f4ac7b0119",
+      "review_results_sha256": "a5c7bbe71ce65c98a22b182fcd6560d5d23e37b62bc0bb8c5525348f8cd269d6",
+      "review_report_sha256": "50685d54130f55c607ffe91e60f9e66d8b873c0b18526c4857a30a4817d67309",
+      "review_artifact_seal_sha256": "c22efa467f07216b4edb0471e2f8ee1a7522b410e47d1a284736538aa149fed4",
+      "candidate_binary_sha256": "a7d2cae30b7f9afede54454e542b26a5b4606eb7550846d1b1ccb6f3f7b24edf",
+      "application_results_sha256": "abeac2634ae62f253201cda70aafaa6530994b76b52d9bdff9a8892055e9ae05",
+      "application_report_sha256": "f712a5b69e4125ef31c35d5344395a508451776c9f47297f7c3e67d8cce11abd",
+      "application_seal_sha256": "2139960aa3212b4d51f8c8e55e4f45ed1ef354a206f020e10d428ea2480e8513",
+      "scope": "Preserve parsed transition Z and force post-filament-change Z in sequential/no-wipe-tower path; suppress deferred error dialogs after their parent dies while retaining intentional null/live dialogs; use existing Save As/export folders before home. Existing identity, custom-plate, calculator, MCP ownership and native guards retained.",
+      "qualification": "Independent review no findings; actual-body31cases105assertions vs20baseline failures; native sequential9combinations27assertions vs6original-core failures; MultiFilament/CustomPlate46cases2245assertions; full isolated app71.48s; five native Linux QA runs exit0 with native save/cancel/folder fallback/project reopen, error/recovery, supplemental real-wx lifetime13assertions, custom plate/material/Z/process persistence, five private MCP scope guards/owned slice-reslice/export hash and calculator numerical refresh. Exact reviewed bytes reused at source integration.",
+      "known_limitation": "Linux synthetic Artemis GUI and parsed writer Z only; no hardware/physical clearance, real SDK or Windows/macOS GUI qualification, no repeated Bambu native roundtrip. Existing calculator permission API mismatch remains; first synthetic exact G-code read grant and Refresh required, second slice auto-updated. Existing MCP navigation limits retained. Calculator startup deferred; reconnect patch discarded; QR/HTTPS on hold. Test setup corrections and unrelated concurrent live drift documented in application evidence."
     }
   ]
 }
