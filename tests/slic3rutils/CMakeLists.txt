@@ -1,6 +1,7 @@
 get_filename_component(_TEST_NAME ${CMAKE_CURRENT_LIST_DIR} NAME)
 add_executable(${_TEST_NAME}_tests
     ${_TEST_NAME}_tests_main.cpp
+    test_job_worker.cpp
     test_dev_mapping.cpp
     test_printer_identity.cpp
     test_filament_bitmap_utils.cpp

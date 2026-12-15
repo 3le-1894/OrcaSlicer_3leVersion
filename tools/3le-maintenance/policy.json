@@ -216,7 +216,15 @@
     "scripts/fixtures/contour_compensation.cpp.inc",
     "src/slic3r/GUI/GUI.cpp",
     "scripts/test_correctness_batch3.py",
-    "scripts/fixtures/correctness_batch3.cpp.inc"
+    "scripts/fixtures/correctness_batch3.cpp.inc",
+    "src/slic3r/GUI/CalibrationWizardPage.cpp",
+    "src/slic3r/GUI/CalibrationWizardPage.hpp",
+    "src/slic3r/GUI/CalibrationWizardPresetPage.cpp",
+    "src/slic3r/GUI/CalibrationWizardSavePage.cpp",
+    "src/slic3r/GUI/Jobs/BoostThreadWorker.hpp",
+    "src/slic3r/Utils/CalibUtils.cpp",
+    "src/slic3r/Utils/CalibUtils.hpp",
+    "tests/slic3rutils/test_job_worker.cpp"
   ],
   "files": {
     "src/slic3r/plugin/host/PluginHostApp.cpp": "c620e3f8a168ce81ed2311d6bcab02cbe801d5976522b1f13b0ecfb9240138a4",
@@ -291,7 +299,7 @@
     "tests/slic3rutils/test_plugin_lifecycle.cpp": "27804e0ded9c2cca843f470e00e61a292d28ae32e6a490dbc31279de09079662",
     "src/slic3r/Utils/MoonrakerPrinterAgent.cpp": "8b7e9e9150567440b28e1b55c6728ebf1b4fad1f983e25b30be56c325ab2d73c",
     "src/slic3r/Utils/MoonrakerPrinterAgent.hpp": "b09687d4cf116f7631992bd80726603a500c8c221ef7a204a17496ddd100fc3a",
-    "tests/slic3rutils/CMakeLists.txt": "3788ef9014d3534d1cc53015379234e8c80ef44803e7db7564dab86592ab406b",
+    "tests/slic3rutils/CMakeLists.txt": "b977bd972d47aae3c1c87268292ba0810a86c768cd438e332a720926ec97bf36",
     "tests/slic3rutils/test_printer_identity.cpp": "b4272e5b11be9be62ace10150af789286ec0445441ed71f4497bd390c7b7df72",
     "resources/calib/xy_shrinkage/PROVENANCE.json": "d84c08a1f4530451aa3076387824aa34d04aa16ffcae0c93534d6432c2993e8e",
     "resources/calib/xy_shrinkage/README.txt": "6e81170a91b8a6287db62f3e6ec8643b1c844812724b6c3adfe0edf7d2e94d62",
@@ -331,7 +339,7 @@
     "src/OrcaSlicer.cpp": "9a0e16a50214957397fce344caa5530df1a4b142c730278da3424370233a7803",
     "tests/fff_print/test_multifilament.cpp": "b74e1957e8c769371075aa633e3f52294684192d42817689b0aeece762b188b1",
     "tests/libslic3r/test_config_variant_expansion.cpp": "ca96923f954b1cb9bec194ac173e54eed4e966c77b61d0605163c76519798ae1",
-    "tools/3le-maintenance/README.md": "95938c667cd330c86fcc6fe2acedc28ef098118e06c0fa5599b8736e65820195",
+    "tools/3le-maintenance/README.md": "c9a3ddbc2f3a0db0546b1b5f20c07699bbaabd5a844543fd3cc30276b57130a5",
     "scripts/test_lan_connection_callbacks.py": "4739eb9ef20f1973d8a26cf94e1516c58ca08651e20f655979c3f4c6dd2359fa",
     "src/libslic3r/CMakeLists.txt": "e5cc3d18368004f7645bad1428ba7c4a4dcf55fa3f7a7fc55b93751a6ba593b8",
     "src/libslic3r/Format/bbs_3mf.cpp": "37a9b2be872de81bbc49468a55284685142609714d8f5a9d7778d73bde78f015",
@@ -422,7 +430,15 @@
     "scripts/fixtures/contour_compensation.cpp.inc": "132aef34ff5dbf0581c3a17dbf3acf24278498863f1cb093ab6ff097587ae651",
     "src/slic3r/GUI/GUI.cpp": "36423d24f004283b1f30221b2daf74acadeff74162949ede40cb990ef91a9baa",
     "scripts/test_correctness_batch3.py": "8d73ed7d49c3535ec50a885ba6f0d33b2708a6d35b9d4acb10f68a32e29a5455",
-    "scripts/fixtures/correctness_batch3.cpp.inc": "898c9dc088d6dc89bcfc2281765051eaa361d4088e981a2f01d92903ed807adf"
+    "scripts/fixtures/correctness_batch3.cpp.inc": "898c9dc088d6dc89bcfc2281765051eaa361d4088e981a2f01d92903ed807adf",
+    "src/slic3r/GUI/CalibrationWizardPage.cpp": "2cd99694e6f1fc7c5e00328052b1209f1188a20257913d6618508f0fff2d4b15",
+    "src/slic3r/GUI/CalibrationWizardPage.hpp": "7ffb9c5651bce1a7111180baa33485c2b08c4ae79722ce94aa5a18692b06d077",
+    "src/slic3r/GUI/CalibrationWizardPresetPage.cpp": "854044acc3c764958d8e6b1992c278a3f112caceaa00310271f13e8ed39183c1",
+    "src/slic3r/GUI/CalibrationWizardSavePage.cpp": "719e89f176fa49a192bc1213e4aa7b325b3687295ca501108e3434a4a92b7407",
+    "src/slic3r/GUI/Jobs/BoostThreadWorker.hpp": "46557f3e3117142f54f2f428e065e334041cc7e8f32f1cb2663d2b4e9e8bede0",
+    "src/slic3r/Utils/CalibUtils.cpp": "57e92953fe51110879e1ea9b9e41d3d207526c4b216d2644c052d75eebc7d595",
+    "src/slic3r/Utils/CalibUtils.hpp": "84fa4cf9d2a083189726181c9070bf7104e6556cda2c41989cc73f0298a3b383",
+    "tests/slic3rutils/test_job_worker.cpp": "c996da1721822842d205a9a9daf12cb2b38b6aeee82f657d867e8a995c4490bf"
   },
   "external_tools": {
     "uv": {
@@ -696,6 +712,29 @@
       "scope": "Preserve parsed transition Z and force post-filament-change Z in sequential/no-wipe-tower path; suppress deferred error dialogs after their parent dies while retaining intentional null/live dialogs; use existing Save As/export folders before home. Existing identity, custom-plate, calculator, MCP ownership and native guards retained.",
       "qualification": "Independent review no findings; actual-body31cases105assertions vs20baseline failures; native sequential9combinations27assertions vs6original-core failures; MultiFilament/CustomPlate46cases2245assertions; full isolated app71.48s; five native Linux QA runs exit0 with native save/cancel/folder fallback/project reopen, error/recovery, supplemental real-wx lifetime13assertions, custom plate/material/Z/process persistence, five private MCP scope guards/owned slice-reslice/export hash and calculator numerical refresh. Exact reviewed bytes reused at source integration.",
       "known_limitation": "Linux synthetic Artemis GUI and parsed writer Z only; no hardware/physical clearance, real SDK or Windows/macOS GUI qualification, no repeated Bambu native roundtrip. Existing calculator permission API mismatch remains; first synthetic exact G-code read grant and Refresh required, second slice auto-updated. Existing MCP navigation limits retained. Calculator startup deferred; reconnect patch discarded; QR/HTTPS on hold. Test setup corrections and unrelated concurrent live drift documented in application evidence."
+    },
+    {
+      "id": "ORCA-STABLE-WORKER-LIFECYCLE-R1",
+      "base_commit": "60a244e89ce37b36be706b8c4d5d1d341d3a2072",
+      "upstream_release": "v2.5.4",
+      "upstream_commits": {
+        "18189": "3b8475f4281eb450ef303c26e03cd91373c76d93",
+        "18206": "9c8421b23d6142fe792804196631c0fa185ac95f"
+      },
+      "reviewed_patch_sha256": "84109fb6541ea48c671ff522b114e471fd1c66443dd6b038210a8451d4ab3e4b",
+      "reviewed_source_manifest_sha256": "ae1826cbad5ac10ea80c113874a246ae1f3c87198a04c1d7bd99de63befc8041",
+      "candidate_results_sha256": "4b6ab4bafeabeebd45a15d0b9bb128ebe4264f2a020c7a7ff4e9fd51a04e7dc9",
+      "review_results_sha256": "fd3d53db49a6eb5722ead4e86ee4af8a028df2685aa4298daaaa1012e5030fbb",
+      "review_report_sha256": "7eff79b6f1de1a086bdd87165a5304b3ed51c376abdb0c28ff0caedc1c8d1f03",
+      "review_artifact_seal_sha256": "9621c49cc258345759380b2f34805a17b709916303f5643a59069006b00b19e6",
+      "candidate_binary_sha256": "f821c7979d390149406fc001aa1494c18581c8dff971ec0649769493c0d001d7",
+      "application_results_sha256": "60a5dddcdab971ea1dbd69e026d29ef21cf9d7a09c36f7014b2db52a59c8d36e",
+      "application_report_sha256": "be339d2e35322143ad37faccf3b9f826713dcf82a1f57fcb94e71c9f2c3323e0",
+      "application_seal_sha256": "d38c0f9528c9f92f322b96fa7719d467d3973ca67468411c5e2f5cbef2d0637d",
+      "native_execution_acceptance_sha256": "8c9b283067f3d21303004e9bff411d4f973bb75ee6b55708c229cfb89abc0f18",
+      "scope": "Main-thread dispatch for worker progress clearing/error display; release calibration worker before sending controls are reset or destroyed. Exact stable production patches; adapted test registration and expanded native coverage. Preserve existing identity/custom plate/calculator/MCP guards.",
+      "qualification": "Six focused native cases/43 assertions, independent review and rerun, expected original-worker and synthetic ownership control failures; full isolated application build; unmodified app synthetic three-printer/custom-plate/owned-slice/calculator differential checks with exit0; separate reviewed corrected driver exercises four actual calibration panel/PlaterWorker cancel/destruction cases, restart on both cancel paths, zero wrong-thread or expired-control callbacks and exit0; independent runtime evidence acceptance. Exact reviewed compiled source reused.",
+      "known_limitation": "Linux synthetic/cooperative-only; no real SDK transfer/hardware or Windows/macOS. Existing destructor uncooperative/throw/timeout fallback unchanged. Initial test-only same-turn construction/destruction exposed unchanged CaliPageCaption callback; GDB attribution and corrected driver sequence retained. Calculator private exact-file read grant/Refresh and denied generic open/settings timeout remain; second slice auto-updates. No startup/reconnect fix. Known MCP navigation limit retained; calculator startup deferred, reconnect discarded, QR/HTTPS on hold."
     }
   ]
 }
