@@ -3968,10 +3968,11 @@ bool GUI_App::on_init_network(bool try_backup)
         check_track_enable();
     }
 
-    // When using Orca cloud alongside the BBL network plugin, the BBL DLL agent still
-    // needs to be created and configured (config dir, certs, country, start) so that
-    // BBLPrinterAgent can use it for LAN discovery and printer communication.
-    if (should_load_networking_plugin && !m_networking_need_update) {
+    // A registered Bambu cloud agent already initialized this SDK through m_agent above.
+    // Bootstrap it separately only for LAN use without that provider. Check the actual
+    // registry so a configured provider that failed to register does not suppress LAN setup.
+    const bool bbl_cloud_registered = m_agent && m_agent->get_cloud_agent(BBL_CLOUD_PROVIDER) != nullptr;
+    if (should_load_networking_plugin && !m_networking_need_update && !bbl_cloud_registered) {
         auto& plugin = BBLNetworkPlugin::instance();
         if (plugin.is_loaded() && !plugin.has_agent()) {
             plugin.create_agent(data_directory);
