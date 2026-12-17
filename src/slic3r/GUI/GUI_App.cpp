@@ -103,6 +103,7 @@
 #include "EncodedFilament.hpp"
 #include "GeneratedConfig.hpp"
 
+#include "DeviceCore/LanConnection.hpp"
 #include "DeviceCore/DevManager.h"
 
 #include "../Utils/PresetUpdater.hpp"
@@ -2289,45 +2290,42 @@ void GUI_App::init_networking_callbacks()
 
         m_agent->set_on_local_connect_fn(
             [this](int state, std::string dev_id, std::string msg) {
-                if (is_closing()) {
-                    return;
-                }
-                CallAfter([this, state, dev_id, msg] {
-                    if (is_closing()) {
-                        return;
-                    }
-                    /* request_pushing */
-                    MachineObject* obj = m_device_manager->get_my_machine(dev_id);
-                    wxCommandEvent event(EVT_CONNECT_LAN_MODE_PRINT);
+                queue_local_connection_callback([this] { return is_closing(); },
+                    [this](auto deliver) { CallAfter(std::move(deliver)); },
+                    [this, state, dev_id = std::move(dev_id), msg = std::move(msg)] {
+                        auto* manager = m_device_manager;
+                        if (!manager)
+                            return;
+                        MachineObject* obj = manager->get_my_machine(dev_id);
+                        if (!obj)
+                            return;
 
-                    if (obj) {
+                        const bool lan_printer = obj->is_lan_mode_printer();
+                        // Evaluate selection when this event reaches the GUI queue.
+                        if (!is_current_local_connection_callback(lan_printer, manager->selected_machine, dev_id)) {
+                            obj->set_lan_mode_connection_state(false);
+                            return;
+                        }
 
-                        if (obj->is_lan_mode_printer()) {
-                            // SDK notifications are queued. A previous printer's success/loss
-                            // must not send requests or disconnect the newly selected printer.
-                            if (m_device_manager->selected_machine != dev_id) {
-                                obj->set_lan_mode_connection_state(false);
-                                return;
-                            }
+                        wxCommandEvent event(EVT_CONNECT_LAN_MODE_PRINT);
+                        if (lan_printer) {
                             if (state == ConnectStatus::ConnectStatusOk) {
                                 obj->command_request_push_all(true);
                                 obj->command_get_version();
                                 event.SetInt(0);
                                 event.SetString(obj->get_dev_id());
                             } else if (state == ConnectStatus::ConnectStatusFailed) {
-                                m_device_manager->set_selected_machine("", msg == "5");
-                                wxString text;
+                                manager->set_selected_machine("", msg == "5");
                                 if (msg == "5") {
                                     obj->set_access_code("");
-                                    text = wxString::Format(_L("Incorrect password"));
-                                    wxGetApp().show_dialog(text);
+                                    show_dialog(_L("Incorrect password"));
                                 } else {
-                                text = wxString::Format(_L("Connect %s failed! [SN:%s, code=%s]"), from_u8(obj->get_dev_name()), obj->get_dev_id(), msg);
-                                    wxGetApp().show_dialog(text);
+                                    show_dialog(wxString::Format(_L("Connect %s failed! [SN:%s, code=%s]"),
+                                        from_u8(obj->get_dev_name()), obj->get_dev_id(), msg));
                                 }
                                 event.SetInt(-1);
                             } else if (state == ConnectStatus::ConnectStatusLost) {
-                                m_device_manager->set_selected_machine("", false);
+                                manager->set_selected_machine("", false);
                                 event.SetInt(-1);
                                 BOOST_LOG_TRIVIAL(info) << "set_on_local_connect_fn: state = lost";
                             } else {
@@ -2336,26 +2334,21 @@ void GUI_App::init_networking_callbacks()
                             }
 
                             obj->set_lan_mode_connection_state(false);
-                        }
-                        else {
-                            if (state == ConnectStatus::ConnectStatusOk) {
+                        } else {
+                            if (state == ConnectStatus::ConnectStatusOk)
                                 event.SetInt(1);
-                                event.SetString(obj->get_dev_id());
-                            }
-                            else if(msg == "5") {
+                            else if (msg == "5")
                                 event.SetInt(5);
-                                event.SetString(obj->get_dev_id());
-                            }
-                            else {
+                            else
                                 event.SetInt(-2);
-                                event.SetString(obj->get_dev_id());
-                            }
+                            event.SetString(obj->get_dev_id());
                         }
-                    }
-                    if (wxGetApp().plater()->get_select_machine_dialog()) {
-                        wxPostEvent(wxGetApp().plater()->get_select_machine_dialog(), event);
-                    }
-                });
+
+                        if (auto* plate = plater()) {
+                            if (auto* dialog = plate->get_select_machine_dialog())
+                                wxPostEvent(dialog, event);
+                        }
+                    });
             }
         );
 
