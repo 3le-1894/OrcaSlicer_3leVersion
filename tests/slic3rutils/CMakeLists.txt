@@ -6,6 +6,7 @@ add_executable(${_TEST_NAME}_tests
     test_printer_identity.cpp
     test_filament_bitmap_utils.cpp
     test_network_versions.cpp
+    test_lan_connection.cpp
     test_action_source.cpp
     test_plugin_host_api.cpp
     test_plugin_capability_config.cpp

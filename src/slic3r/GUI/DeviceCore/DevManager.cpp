@@ -4,6 +4,7 @@
 
 #include "DevManager.h"
 #include "DevUtil.h"
+#include "LanConnection.hpp"
 
 // TODO: remove this include
 #include "slic3r/GUI/DeviceManager.hpp"
@@ -571,98 +572,82 @@ namespace Slic3r
             << " cur_selected=" << selected_machine;
         if (remember_selection && !dev_id.empty())
             m_auto_restore_attempted = true;
-        auto my_machine_list = get_my_machine_list();
-        auto it = my_machine_list.find(dev_id);
+        const auto my_machine_list = get_my_machine_list();
+        const auto it = my_machine_list.find(dev_id);
+        const auto last_selected = my_machine_list.find(selected_machine);
+        auto* const target = it == my_machine_list.end() ? nullptr : it->second;
+        auto* const previous = last_selected == my_machine_list.end() ? nullptr : last_selected->second;
+        const bool target_lan = target && target->connection_type() == "lan";
+        const bool previous_lan = previous && previous->connection_type() == "lan";
 
-        // disconnect last if dev_id difference from previous one
-        auto last_selected = my_machine_list.find(selected_machine);
-        if (last_selected != my_machine_list.end() && selected_machine != dev_id)
-        {
-            if (last_selected->second->connection_type() == "lan")
-            {
-                m_agent->disconnect_printer();
+        if (target && selected_machine == dev_id) {
+            if (!target_lan) {
+                target->reset_update_time();
+                GUI::wxGetApp().on_start_subscribe_again(dev_id);
+                return true;
             }
-            else if (last_selected->second->connection_type() == "cloud") {
-                m_agent->set_user_selected_machine("");
+            // Post-send Monitor selection must preserve a healthy LAN connection.
+            if (target->is_connected()) {
+                if (remember_selection)
+                    record_user_last_machine(dev_id);
+                return true;
             }
         }
 
-        // connect curr
-        if (it != my_machine_list.end())
-        {
-            if (selected_machine == dev_id)
-            {
-                // same dev_id, cloud => reset update time
-                if (it->second->connection_type() != "lan")
-                {
-                    BOOST_LOG_TRIVIAL(info) << "set_selected_machine: same cloud machine, dev_id =" << dev_id
-                        << ", just reset update time";
-
-                    // only reset update time
-                    it->second->reset_update_time();
-
-                    // check subscribe state
-                    Slic3r::GUI::wxGetApp().on_start_subscribe_again(dev_id);
-
-                    return true;
-                }
-                // Keep a healthy LAN connection when reselecting the same printer.
-                // The post-send transition to Monitor also selects it; tearing down
-                // networking here can race the plugin's completed file transfer.
-                else
-                {
-                    // The LAN pending flag is cleared by the success callback. An already
-                    // connected printer remains healthy regardless of that transient flag.
-                    if (it->second->is_connected()) {
-                        BOOST_LOG_TRIVIAL(info) << "set_selected_machine: same connected lan machine, dev_id =" << dev_id
-                            << ", keeping connection";
-                        if (remember_selection)
-                            record_user_last_machine(dev_id);
-                        return true;
-                    }
-                    BOOST_LOG_TRIVIAL(info) << "set_selected_machine: same lan machine, dev_id =" << dev_id
-                        << ", disconnect and reconnect";
-
-                    // lan mode printer reconnect printer
-                    if (m_agent)
-                    {
-                        m_agent->disconnect_printer();
-                        it->second->reset();
-
-#if !BBL_RELEASE_TO_PUBLIC
-                        it->second->connect(Slic3r::GUI::wxGetApp().app_config->get("enable_ssl_for_mqtt") == "true" ? true : false);
-#else
-                        it->second->connect(it->second->local_use_ssl);
-#endif
-                        it->second->set_lan_mode_connection_state(true);
-                    }
-                }
+        const auto disconnect_lan = [&] {
+            const int code = m_agent ? m_agent->disconnect_printer() : BAMBU_NETWORK_ERR_INVALID_HANDLE;
+            if (code == BAMBU_NETWORK_SUCCESS) {
+                previous->set_lan_mode_connection_state(false);
+            } else {
+                BOOST_LOG_TRIVIAL(warning) << "LAN disconnect failed, code=" << code;
             }
-            else
-            {
-                if (m_agent)
-                {
-                    if (it->second->connection_type() != "lan" || it->second->connection_type().empty())
-                    {
-                        // diff dev_id, cloud => set_user_selected_machine(new)
-                        BOOST_LOG_TRIVIAL(info) << "set_selected_machine: select new cloud machine, dev_id =" << dev_id;
-                        m_agent->set_user_selected_machine(dev_id);
-                        it->second->reset();
-                    }
-                    else
-                    {
-                        BOOST_LOG_TRIVIAL(info) << "set_selected_machine: select new lan machine, dev_id =" << dev_id;
-                        it->second->reset();
+            return code;
+        };
+
+        if (previous && !previous_lan && selected_machine != dev_id &&
+            previous->connection_type() == "cloud" && m_agent)
+            m_agent->set_user_selected_machine("");
+
+        if (target_lan) {
+            const auto result = GUI::start_lan_connection(previous_lan, disconnect_lan, [&] {
+                target->reset();
 #if !BBL_RELEASE_TO_PUBLIC
-                        it->second->connect(Slic3r::GUI::wxGetApp().app_config->get("enable_ssl_for_mqtt") == "true" ? true : false);
+                return target->connect(GUI::wxGetApp().app_config->get("enable_ssl_for_mqtt") == "true");
 #else
-                        it->second->connect(it->second->local_use_ssl);
+                return target->connect(target->local_use_ssl);
 #endif
-                        it->second->set_lan_mode_connection_state(true);
+            }, [&](bool pending) { target->set_lan_mode_connection_state(pending); });
+            if (result.stage != GUI::LanConnectionStage::Accepted) {
+                if (result.stage == GUI::LanConnectionStage::ConnectFailed) {
+                    BOOST_LOG_TRIVIAL(warning) << "LAN connect failed, code=" << result.code;
+                    // The previous connection has already been left. Clear the active
+                    // selection without submitting another disconnect or saving a preference.
+                    if (!selected_machine.empty()) {
+                        selected_machine.clear();
+                        if (GUI::wxGetApp().plater())
+                            OnSelectedMachineLost();
                     }
                 }
+                GUI::wxGetApp().show_dialog(wxString::Format(_L("Connect %s failed! [SN:%s, code=%s]"),
+                    wxString::FromUTF8(target->get_dev_name()), wxString::FromUTF8(dev_id),
+                    wxString::Format("%d", result.code)));
+                return false;
             }
-            for (auto& data : it->second->m_nozzle_filament_data)
+        } else {
+            if (previous_lan && disconnect_lan() != BAMBU_NETWORK_SUCCESS && target) {
+                GUI::wxGetApp().show_dialog(_L("Connection failed. Click the icon to retry"));
+                return false;
+            }
+            // Let a loss callback or explicit deselection clear the selection even
+            // when the SDK already considers the connection closed.
+            if (target && m_agent) {
+                m_agent->set_user_selected_machine(dev_id);
+                target->reset();
+            }
+        }
+
+        if (target) {
+            for (auto& data : target->m_nozzle_filament_data)
             {
                 data.second.checked_filament.clear();
             }

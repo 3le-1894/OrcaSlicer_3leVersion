@@ -824,12 +824,12 @@ void SendToPrinterDialog::on_ok(wxCommandEvent &event)
 
     MachineObject *obj_ = dev->get_selected_machine();
 
-    if (obj_ == nullptr) {
-        m_printer_last_select = "";
-        m_comboBox_printer->SetTextLabel("");
+    if (!obj_ || obj_->get_dev_id() != m_printer_last_select) {
+        m_printer_last_select.clear();
+        m_comboBox_printer->SetSelection(wxNOT_FOUND);
+        show_status(PrintDialogStatus::PrintStatusInvalidPrinter);
         return;
     }
-    assert(obj_->get_dev_id() == m_printer_last_select);
 
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << ", print_job: for send task, current printer id =  " << m_printer_last_select << std::endl;
     show_status(PrintDialogStatus::PrintStatusSending);
@@ -1198,22 +1198,24 @@ void SendToPrinterDialog::on_selection_changed(wxCommandEvent &event)
         }
     }
 
-    if (obj && !obj->get_lan_mode_connection_state()) {
-        obj->command_get_version();
-        obj->command_request_push_all();
-        if (!dev->get_selected_machine()) {
-            dev->set_selected_machine(m_printer_last_select);
-
-        }else if (dev->get_selected_machine()->get_dev_id() != m_printer_last_select) {
-            update_storage_list(std::vector<std::string>());
-            dev->set_selected_machine(m_printer_last_select);
-        }
-    }
-    else {
+    if (!obj) {
         BOOST_LOG_TRIVIAL(error) << "on_selection_changed dev_id not found";
         return;
     }
 
+    const auto* selected = dev->get_selected_machine();
+    if ((!selected || selected->get_dev_id() != m_printer_last_select) &&
+        !dev->set_selected_machine(m_printer_last_select)) {
+        m_printer_last_select.clear();
+        m_comboBox_printer->SetSelection(wxNOT_FOUND);
+        show_status(PrintDialogStatus::PrintStatusInvalidPrinter);
+        return;
+    }
+
+    if (!obj->get_lan_mode_connection_state()) {
+        obj->command_get_version();
+        obj->command_request_push_all();
+    }
     update_show_status();
 }
 
@@ -1502,7 +1504,7 @@ void SendToPrinterDialog::show_status(PrintDialogStatus status, std::vector<wxSt
 
 void SendToPrinterDialog::Enable_Send_Button(bool en)
 {
-    if (!en) {
+    if (!en || m_printer_last_select.empty()) {
         if (m_button_ensure->IsEnabled()) {
             m_button_ensure->Disable();
             m_storage_panel->Hide();
@@ -1772,6 +1774,9 @@ void SendToPrinterDialog::GetConnection()
 }
 
 void SendToPrinterDialog::OnConnection(bool is_success, int error_code, std::string error_msg) {
+    if (m_printer_last_select.empty())
+        return;
+
     if (is_success)
     {
         if (m_url_timer && m_url_timer->IsRunning()) { m_url_timer->Stop(); }
@@ -1854,9 +1859,12 @@ void SendToPrinterDialog::CreateMediaAbilityJob()
 {
      nlohmann::json media_ability = {{"cmd_type", 7}};
      m_filetransfer_mediability_job = std::make_unique<FileTransferJob>(module(), std::string(media_ability.dump()));
-     m_filetransfer_mediability_job->on_result([this](int res, int resp_ec, std::string json_res, std::vector<std::byte> bin_res) {
-         //this pl
-         CallAfter([this, res, resp_ec, json_res] {
+     const auto printer_id = m_printer_last_select;
+     m_filetransfer_mediability_job->on_result([this, printer_id](int res, int resp_ec, std::string json_res, std::vector<std::byte> bin_res) {
+         CallAfter([this, printer_id, res, resp_ec, json_res] {
+             if (printer_id.empty() || printer_id != m_printer_last_select)
+                 return;
+
              if (res == 0) // 0 is success
              {
                  show_status(PrintDialogStatus::PrintStatusReadingFinished);

@@ -308,14 +308,15 @@ void MonitorPanel::select_printer(const std::string& device_id, bool manual)
     Slic3r::DeviceManager* dev = Slic3r::GUI::wxGetApp().getDeviceManager();
     if (!dev) return;
 
-    if ( dev->get_selected_machine() && (dev->get_selected_machine()->get_dev_id() != device_id) && m_hms_panel) {
-        m_hms_panel->clear_hms_tag();
-    }
-
-    if (!dev->set_selected_machine(device_id))
-        return;
+    const auto* previous_selection = dev->get_selected_machine();
+    const bool selected = dev->set_selected_machine(device_id);
+    const bool selection_changed = dev->get_selected_machine() != previous_selection;
     if (manual)
         dev->acknowledge_preset_device_request();
+    if (!selected && !selection_changed)
+        return;
+    if (selection_changed && previous_selection && m_hms_panel)
+        m_hms_panel->clear_hms_tag();
 
     set_default();
     update_all();

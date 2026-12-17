@@ -3503,8 +3503,8 @@ void SelectMachineDialog::on_send_print()
     if (!dev) return;
 
     MachineObject* obj_ = dev->get_selected_machine();
-    assert(obj_->get_dev_id() == m_printer_last_select);
-    if (obj_ == nullptr) { return; }
+    if (!obj_ || obj_->get_dev_id() != m_printer_last_select)
+        return;
 
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << ", print_job: for send task, current printer id =  " << m_printer_last_select << std::endl;
     show_status(PrintDialogStatus::PrintStatusSending);
@@ -4165,22 +4165,25 @@ void SelectMachineDialog::on_selection_changed(wxCommandEvent &event)
         }
     }
 
-    if (obj && !obj->get_lan_mode_connection_state()) {
-        obj->command_get_version();
-        obj->command_request_push_all();
-        if (!dev->get_selected_machine()) {
-            dev->set_selected_machine(m_printer_last_select);
-        }else if (dev->get_selected_machine()->get_dev_id() != m_printer_last_select) {
-            dev->set_selected_machine(m_printer_last_select);
-        }
-
-        // Has changed machine unrecoverably
-        m_check_flag = false;
-    } else {
+    if (!obj) {
         BOOST_LOG_TRIVIAL(error) << "on_selection_changed dev_id not found";
         return;
     }
 
+    const auto* selected = dev->get_selected_machine();
+    if ((!selected || selected->get_dev_id() != m_printer_last_select) &&
+        !dev->set_selected_machine(m_printer_last_select)) {
+        m_printer_last_select.clear();
+        m_printer_box->GetPrinterComboBox()->SetSelection(wxNOT_FOUND);
+        show_status(PrintDialogStatus::PrintStatusInvalidPrinter);
+        return;
+    }
+
+    if (!obj->get_lan_mode_connection_state()) {
+        obj->command_get_version();
+        obj->command_request_push_all();
+    }
+    m_check_flag = false;
 
     //reset print status
     show_status(PrintDialogStatus::PrintStatusInit);
@@ -5241,7 +5244,7 @@ void SelectMachineDialog::Enable_Refresh_Button(bool en)
 
 void SelectMachineDialog::Enable_Send_Button(bool en)
 {
-    if (!en) {
+    if (!en || m_printer_last_select.empty()) {
         if (m_button_ensure->IsEnabled()) {
             m_button_ensure->Disable();
             // ORCA no need to set colors again
