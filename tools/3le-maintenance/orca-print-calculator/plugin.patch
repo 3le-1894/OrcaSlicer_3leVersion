@@ -36,7 +36,23 @@
  
  
  class BadArgs(Exception):
-@@ -201,6 +223,9 @@
+@@ -57 +79 @@
+-def temp_read_root():
++def temp_model_dir():
+@@ -63,8 +85,4 @@
+-    return os.path.join(base, "orcaslicer_model", "*")
+-
+-
+-def permissions():
+-    return {"threading": True, "fs_read": [temp_read_root()]}
+-
+-
+-TEMP_MODEL_DIR = os.path.dirname(temp_read_root())  # replaced in tests
++    return os.path.join(base, "orcaslicer_model")
++
++
++TEMP_MODEL_DIR = temp_model_dir()  # replaced in tests
+@@ -201,6 +219,9 @@
          self.unreadable = set()  # store files that could neither be read nor set aside: never overwritten
          self.unloaded = set()    # store files not read because storage was unavailable: never overwritten until read
          self.storage_warned = False
@@ -46,7 +62,7 @@
  
      # -- UI thread
      def storage(self):
-@@ -258,7 +283,7 @@
+@@ -258,7 +279,7 @@
          printer = _try(bundle.current_printer_preset) if bundle else None
          cfg = (lambda k: _text(_try(lambda: printer.config_value(k)))) if printer else (lambda k: None)
          model = cfg("printer_model") or (_text(_try(lambda: bundle.full_config_value("printer_model"))) if bundle else None)
@@ -55,7 +71,7 @@
          name = re.sub(r"\.3mf$", "", os.path.basename(path), flags=re.I) if path else None
          preset = _text(_try(lambda: printer.name)) if printer else None  # slot spool picks are kept per printer preset
          return {"projectName": name or None, "printerModel": model, "printerVendor": cfg("printer_vendor"), "printerPreset": preset,
-@@ -314,6 +339,59 @@
+@@ -314,6 +335,59 @@
          if name in self.unreadable or name in self.unloaded:   # unloaded: the page holds defaults, not the file
              raise core.CoreError("unreadable", name)
          core.save_json(os.path.join(self.storage_or_raise(), name), obj)
@@ -115,7 +131,7 @@
  
      def state(self):
          settings, quotes = self.load(core.SETTINGS_FILE, dict), self.load(core.QUOTES_FILE, list)
-@@ -582,6 +660,7 @@
+@@ -582,6 +656,7 @@
  
  
  COMMANDS = {
@@ -132,12 +148,16 @@
  ICON_PNG = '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'
 --- a/orca_print_calculator/__init__.py
 +++ b/orca_print_calculator/__init__.py
-@@ -4,7 +4,7 @@
- 
- from . import _assets, host
- 
+@@ -7 +7 @@
 -VERSION = '0.6.2'
-+VERSION = '0.6.2+3le.connect.r3'
- 
- HOST = host.Host(VERSION)
- PERMISSIONS = host.permissions()  # at import: no audit scope is open yet (docs/spike.md §1)
++VERSION = '0.6.2+3le.connect.r4'
+@@ -10 +9,0 @@
+-PERMISSIONS = host.permissions()  # at import: no audit scope is open yet (docs/spike.md §1)
+@@ -53,6 +52 @@
+-        request = getattr(orca, "request_permissions", None)
+-        if request is not None:
+-            try:
+-                request(**PERMISSIONS)
+-            except Exception:
+-                host.log.exception("request_permissions failed")
++        # Orca authorizes the exact G-code path when the calculator reads it.

@@ -1,14 +1,16 @@
-"""Exercise the unchanged calculator host with synthetic native snapshots/temp G-code.
+"""Exercise the calculator host with synthetic native snapshots and temporary G-code.
 
 No native GUI/plugin, live profile, network request or printer is accessed.
 """
 import copy
+from importlib.machinery import SourceFileLoader
 import importlib.util
 from pathlib import Path
 import sys
 import tempfile
 import types
 import unittest
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'tools/3le-maintenance/orca-print-calculator/source/orca_print_calculator'
@@ -28,6 +30,21 @@ host_module = pkg.host
 
 
 class PlateCalculatorTests(unittest.TestCase):
+    def test_calculator_registers_without_requesting_permissions_at_startup(self):
+        name = pkg.__name__ + ".registration"
+        loader = SourceFileLoader(name, str(SOURCE / "__init__.py"))
+        spec = importlib.util.spec_from_loader(name, loader, is_package=False)
+        registration = importlib.util.module_from_spec(spec)
+        request_permissions = Mock()
+        register_capability = Mock()
+        with patch.multiple(orca, create=True, base=object, plugin=lambda cls: cls,
+                            pages=types.SimpleNamespace(PagesPluginCapabilityBase=object),
+                            request_permissions=request_permissions, register_capability=register_capability):
+            spec.loader.exec_module(registration)
+            registration.PrintCalculator().register_capabilities()
+        request_permissions.assert_not_called()
+        register_capability.assert_called_once_with(registration.CalculatorPage)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='orca-plate-calculator-')
         self.addCleanup(self.temp.cleanup)

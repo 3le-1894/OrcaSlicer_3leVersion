@@ -304,7 +304,7 @@ Dependency hashes are retained from the preserved successful owner-run environme
 
 ## Versioned calculator
 
-`orca-print-calculator/baseline` is the original 0.6.2 wheel-derived source. `source` is the exact production 0.6.2+3le.connect.r3 tree, with Python and embedded generated HTML/JS. This is not the missing upstream frontend project; no rewrite is claimed. `plugin.patch`, `PROVENANCE.json` and `reproduce.py` retain the deterministic transformation. `orca_print_calculator_any.whl` is the exact existing production artifact (SHA-256 70209977be3719782beab5a6bc8e0b083fe597f35d84dc7cad42f8a6f2edac1b).
+`orca-print-calculator/baseline` is the original 0.6.2 wheel-derived source. `source` contains the Python and embedded generated HTML/JS for 0.6.2+3le.connect.r4. This revision registers the calculator at startup and requests temporary G-code access through Orca's per-file approval when needed. `plugin.patch`, `PROVENANCE.json` and `reproduce.py` define the deterministic transformation and verify the packaged `orca_print_calculator_any.whl`.
 
 File-only reconstruction, with a NEW output directory, is:
 
