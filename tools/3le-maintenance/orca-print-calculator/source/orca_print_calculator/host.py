@@ -76,20 +76,16 @@ class BadArgs(Exception):
     pass
 
 
-def temp_read_root():
+def temp_model_dir():
     """Orca's temp model tree (spike §1). macOS verified from source and on disk; Linux and Windows UNVERIFIED:
     wx GetTempDir() and tempfile.gettempdir() share TMPDIR/TEMP/TMP but their fallbacks differ."""
     base = tempfile.gettempdir()
     if os.name != "nt":
         base = os.path.join(base, "orcaslicer_%d" % os.getuid())  # Windows: per_user_temp_id() is ""
-    return os.path.join(base, "orcaslicer_model", "*")
+    return os.path.join(base, "orcaslicer_model")
 
 
-def permissions():
-    return {"threading": True, "fs_read": [temp_read_root()]}
-
-
-TEMP_MODEL_DIR = os.path.dirname(temp_read_root())  # replaced in tests
+TEMP_MODEL_DIR = temp_model_dir()  # replaced in tests
 
 
 def _in_temp_tree(path):

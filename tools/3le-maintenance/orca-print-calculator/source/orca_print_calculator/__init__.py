@@ -4,10 +4,9 @@ import orca
 
 from . import _assets, host
 
-VERSION = '0.6.2+3le.connect.r3'
+VERSION = '0.6.2+3le.connect.r4'
 
 HOST = host.Host(VERSION)
-PERMISSIONS = host.permissions()  # at import: no audit scope is open yet (docs/spike.md §1)
 
 
 class CalculatorPage(orca.pages.PagesPluginCapabilityBase):
@@ -50,10 +49,5 @@ class CalculatorPage(orca.pages.PagesPluginCapabilityBase):
 @orca.plugin
 class PrintCalculator(orca.base):
     def register_capabilities(self):
-        request = getattr(orca, "request_permissions", None)
-        if request is not None:
-            try:
-                request(**PERMISSIONS)
-            except Exception:
-                host.log.exception("request_permissions failed")
+        # Orca authorizes the exact G-code path when the calculator reads it.
         orca.register_capability(CalculatorPage)
