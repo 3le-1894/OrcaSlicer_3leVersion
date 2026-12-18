@@ -73,6 +73,34 @@ TEST_CASE("XY shrinkage uses both jaw accuracy limits without changing the corre
     CHECK_THAT(mitutoyo.y_percent, Catch::Matchers::WithinAbs(equal.y_percent, 1e-10));
 }
 
+TEST_CASE("Vulcan PLA within jaw accuracy does not trigger the Calistar oversized warning", "[Calib][XYShrinkage][Regression]")
+{
+    constexpr double baseline = 99.73;
+    const std::array<XYShrinkagePair, 3> x{{{100., 99.95, 100.}, {50., 50.03, 49.97}, {}}};
+    const std::array<XYShrinkagePair, 3> y{{{100., 99.98, 100.02}, {50., 50.03, 50.01}, {}}};
+    const auto result = calculate_xy_shrinkage(x, y, baseline, 0.02, 0.04);
+
+    CHECK(result.y_percent > baseline);
+    CHECK(std::abs(result.x_percent - result.y_percent) <= result.axis_difference_bound);
+    CHECK_FALSE(result.oversized);
+    CHECK_THAT(result.xy_percent, Catch::Matchers::WithinAbs(baseline * 599.99 / 600., 1e-10));
+}
+
+TEST_CASE("Calistar warns when either axis exceeds its own jaw accuracy bound", "[Calib][XYShrinkage][Regression]")
+{
+    const std::array<XYShrinkagePair, 3> x{{{100., 100.02, 100.04}, {50., 50.02, 50.04}, {}}};
+    const std::array<XYShrinkagePair, 3> y{{{100., 100.02, 100.04}, {}, {}}};
+    CHECK_FALSE(calculate_xy_shrinkage(x, y, 99.73, 0.02, 0.04).oversized);
+
+    auto oversized_x = x;
+    oversized_x[1].inside += 0.01;
+    CHECK(calculate_xy_shrinkage(oversized_x, y, 99.73, 0.02, 0.04).oversized);
+
+    auto oversized_y = y;
+    oversized_y[0].inside += 0.01;
+    CHECK(calculate_xy_shrinkage(x, oversized_y, 99.73, 0.02, 0.04).oversized);
+}
+
 TEST_CASE("XY shrinkage validates each jaw accuracy independently", "[Calib][XYShrinkage]")
 {
     const std::array<XYShrinkagePair, 3> valid{{{120., 120., 120.}, {}, {}}};

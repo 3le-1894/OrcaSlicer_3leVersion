@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 #include <iomanip>
+#include <limits>
 #include <locale>
 #include <sstream>
 #include <string>
@@ -32,6 +33,7 @@ struct XYShrinkageResult
     double y_percent;
     double xy_percent;
     double axis_difference_bound;
+    bool oversized;
 };
 
 inline XYShrinkageResult calculate_xy_shrinkage(const std::array<XYShrinkagePair, 3>& x,
@@ -43,7 +45,7 @@ inline XYShrinkageResult calculate_xy_shrinkage(const std::array<XYShrinkagePair
         !std::isfinite(inside_accuracy) || inside_accuracy <= 0.)
         throw std::invalid_argument("Invalid test shrinkage or caliper accuracy");
 
-    struct Axis { double measured = 0.; double nominal = 0.; int count = 0; };
+    struct Axis { double measured = 0.; double nominal = 0.; int pair_count = 0; };
     const auto sum_axis = [](const auto& pairs) {
         Axis axis;
         for (const auto& pair : pairs) {
@@ -54,9 +56,9 @@ inline XYShrinkageResult calculate_xy_shrinkage(const std::array<XYShrinkagePair
                 throw std::invalid_argument("Incomplete or invalid measurement pair");
             axis.measured += pair.outside + pair.inside;
             axis.nominal += 2. * pair.nominal;
-            axis.count += 2;
+            ++axis.pair_count;
         }
-        if (axis.count == 0 || !std::isfinite(axis.measured) || !std::isfinite(axis.nominal))
+        if (axis.pair_count == 0 || !std::isfinite(axis.measured) || !std::isfinite(axis.nominal))
             throw std::invalid_argument("Each axis needs a complete measurement pair");
         return axis;
     };
@@ -66,12 +68,20 @@ inline XYShrinkageResult calculate_xy_shrinkage(const std::array<XYShrinkagePair
         throw std::invalid_argument("Calculated shrinkage is outside the supported range");
     // Each matched pair contributes one outside and one inside error bound.
     // Keep this a worst-case bound: repeated readings do not remove bias.
-    const double bound = test_percent * (outside_accuracy + inside_accuracy) *
-        (ax.count / (2. * ax.nominal) + ay.count / (2. * ay.nominal));
+    const double pair_accuracy = outside_accuracy + inside_accuracy;
+    const double x_accuracy = ax.pair_count * pair_accuracy;
+    const double y_accuracy = ay.pair_count * pair_accuracy;
+    const double bound = test_percent * (x_accuracy / ax.nominal + y_accuracy / ay.nominal);
     if (!std::isfinite(bound))
         throw std::invalid_argument("Caliper accuracy produces an invalid error bound");
+
+    const auto exceeds_accuracy = [](const Axis& axis, double accuracy) {
+        // Keep readings exactly at the decimal accuracy limit inside the bound.
+        const double rounding_margin = 4. * std::numeric_limits<double>::epsilon() * axis.nominal;
+        return axis.measured - axis.nominal > accuracy + rounding_margin;
+    };
     return {test_percent * (ax.measured / ax.nominal), test_percent * (ay.measured / ay.nominal), combined,
-            bound};
+            bound, exceeds_accuracy(ax, x_accuracy) || exceeds_accuracy(ay, y_accuracy)};
 }
 
 struct XYSkewResult

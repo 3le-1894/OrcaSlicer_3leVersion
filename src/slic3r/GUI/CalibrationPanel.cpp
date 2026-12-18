@@ -516,7 +516,7 @@ private:
                 result.x_percent, result.y_percent, m_suggested, wxString::FromUTF8(m_target_name.c_str()));
             if (std::abs(result.x_percent - result.y_percent) > result.axis_difference_bound) {
                 message += _L("X and Y differ beyond the entered caliper accuracy bound. Recheck measurements, skew, motion and warping before using uniform shrinkage compensation.");
-            } else if (result.x_percent > baseline || result.y_percent > baseline) {
+            } else if (result.oversized) {
                 message += _L("The print is oversized. Check measurements, flow and printer motion before treating this as material shrinkage.");
             } else if (result.xy_percent < baseline * 0.95) {
                 message += _L("Apparent shrinkage exceeds 5%. Check the model size, orientation, measurements and printer motion before applying a correction.");
